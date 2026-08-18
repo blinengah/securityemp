@@ -1576,42 +1576,32 @@
         return;
       }
 
-      const subject = `[FOLLOW-UP INSIDEN] [${inc.ticketId}] ${inc.jenisKejadian} - ${inc.bujpName} (${inc.tanggal})`;
+      const subject = "[FOLLOW-UP INSIDEN] [" + inc.ticketId + "] " + inc.jenisKejadian + " - " + inc.bujpName + " (" + inc.tanggal + ")";
       
-      const cleanDeskripsi = (inc.deskripsi || '-').replace(/\*/g, '');
-      const cleanAlasan = (inc.alasanOpen && inc.alasanOpen !== '-') ? inc.alasanOpen.replace(/\*/g, '') : '-';
+      const cleanDeskripsi = (inc.deskripsi || "-").replace(/\*/g, "");
+      const cleanAlasan = (inc.alasanOpen && inc.alasanOpen !== "-") ? inc.alasanOpen.replace(/\*/g, "") : "-";
 
-      const body = `Yth. Rekan / Tim Terkait,
+      const body = "Yth. Rekan / Tim Terkait,\n\n" +
+        "Berikut kami sampaikan rincian tindak lanjut penanganan insiden operasional untuk dapat di-follow up:\n\n" +
+        "========================================\n" +
+        "INFORMASI TIKET INSIDEN\n" +
+        "========================================\n" +
+        "• Nomor Tiket         : " + inc.ticketId + "\n" +
+        "• Tanggal Kejadian    : " + inc.tanggal + "\n" +
+        "• BUJP Operasional    : " + inc.bujpName + "\n" +
+        "• Jenis Kejadian      : " + inc.jenisKejadian + "\n" +
+        "• Status Saat Ini     : " + inc.status + "\n" +
+        "• PIC Ditugaskan      : " + (inc.picFollowUp || "Belum Ditugaskan") + "\n" +
+        "• Target Selesai      : " + (inc.targetClose || "-") + "\n\n" +
+        "RINGKASAN & KRONOLOGI:\n" + cleanDeskripsi + "\n\n" +
+        "UPDATE / CATATAN PROGRES TERKINI:\n" + cleanAlasan + "\n\n" +
+        "========================================\n" +
+        "Mohon bantuan untuk menindaklanjuti dan memberikan update perkembangan penanganan kasus di lapangan.\n\n" +
+        "Terima kasih atas perhatian dan kerjasamanya.\n\n" +
+        "Salam,\nSIM-BUJP Operational Monitoring";
 
-Berikut kami sampaikan rincian tindak lanjut penanganan insiden operasional untuk dapat di-follow up:
-
-========================================
-INFORMASI TIKET INSIDEN
-========================================
-• Nomor Tiket         : ${inc.ticketId}
-• Tanggal Kejadian    : ${inc.tanggal}
-• BUJP Operasional    : ${inc.bujpName}
-• Jenis Kejadian      : ${inc.jenisKejadian}
-• Status Saat Ini     : ${inc.status}
-• PIC Ditugaskan      : ${inc.picFollowUp || 'Belum Ditugaskan'}
-• Target Selesai      : ${inc.targetClose || '-'}
-
-RINGKASAN & KRONOLOGI:
-${cleanDeskripsi}
-
-UPDATE / CATATAN PROGRES TERKINI:
-${cleanAlasan}
-
-========================================
-Mohon bantuan untuk menindaklanjuti dan memberikan update perkembangan penanganan kasus di lapangan.
-
-Terima kasih atas perhatian dan kerjasamanya.
-
-Salam,
-SIM-BUJP Operational Monitoring`;
-
-      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      window.open(gmailUrl, '_blank');
+      const gmailUrl = "https://mail.google.com/mail/?view=cm&fs=1&to=&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      window.open(gmailUrl, "_blank");
     }
 
     function openViewModal(ticketId) {
