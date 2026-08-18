@@ -1586,7 +1586,7 @@
     }
 
     /**
-     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN (CLEAN & CONCISE FORMAT WITH FOOTER)
+     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN (PROTECTED AGAINST 400 BAD REQUEST)
      */
     function triggerFollowUpEmail(ticketId) {
       const inc = currentIncidentList.find(i => i.ticketId === ticketId);
@@ -1604,7 +1604,43 @@
       const cleanAlasan = (inc.alasanOpen && inc.alasanOpen !== "-") ? inc.alasanOpen.replace(/\*/g, "").trim() : "-";
       const cleanPic = (inc.picFollowUp && inc.picFollowUp !== "-" && inc.picFollowUp !== "BELUM ASSIGNED") ? inc.picFollowUp : "Belum Ditugaskan";
 
-      const body = "Yth. Bapak/Ibu Rekan dan Tim Terkait,\n" +
+      // Helper pembatas panjang teks agar URL tidak melebihi batas HTTP GET Google Mail (~2000 chars)
+      const safeLimit = function(txt, maxChars) {
+        if (!txt || txt === '-') return '-';
+        if (txt.length <= maxChars) return txt;
+        return txt.substring(0, maxChars).trim() + "...\n[Lanjutan rincian selengkapnya tercatat pada sistem SIM-BUJP]";
+      };
+
+      const safeDeskripsi = safeLimit(cleanDeskripsi, 400);
+      const safeAlasan = safeLimit(cleanAlasan, 400);
+
+      // Template untuk URL Gmail (Ringkas & Aman dari Error 400)
+      const emailBody = "Yth. Bapak/Ibu Rekan dan Tim Terkait,\n" +
+        "Dengan hormat,\n\n" +
+        "Kami menyampaikan pembaruan penanganan insiden operasional berikut untuk menjadi perhatian dan tindak lanjut.\n\n" +
+        "[" + inc.ticketId + "]\n" +
+        "Status: " + inc.status + "\n" +
+        "Kejadian: " + inc.jenisKejadian + "\n\n" +
+        "• Tanggal Kejadian    : " + tglFormatted + "\n" +
+        "• BUJP Operasional    : " + inc.bujpName + "\n" +
+        "• PIC Penanganan      : " + cleanPic + "\n" +
+        "• Target Penyelesaian : " + targetCloseFormatted + "\n\n" +
+        "Ringkasan Insiden:\n" +
+        safeDeskripsi + "\n\n" +
+        "Update Terakhir:\n" +
+        safeAlasan + "\n\n" +
+        "Tindak Lanjut:\n" +
+        "• Mohon PIC/Tim terkait dapat melanjutkan penanganan kasus dan memperbarui perkembangan melalui email sesuai progres terakhir di lapangan.\n" +
+        "• Mohon agar target penyelesaian yang telah ditetapkan menjadi perhatian dan dapat dipenuhi sesuai waktu yang ditargetkan. Dan jika ada kendala dilapangan agar mengkomunikasikannya dengan management terkait.\n\n" +
+        "Terima kasih atas perhatian, koordinasi, dan kerja samanya.\n\n" +
+        "Hormat kami,\n" +
+        "SIM-BUJP Operational Monitoring\n" +
+        "Security Monitoring & Operational Control\n" +
+        "PT Energi Mega Persada Tbk\n\n" +
+        "Follow up otomatis oleh system monitoring security terintegrasi";
+
+      // Template versi utuh tanpa pemotongan untuk Clipboard
+      const fullBodyForClipboard = "Yth. Bapak/Ibu Rekan dan Tim Terkait,\n" +
         "Dengan hormat,\n\n" +
         "Kami menyampaikan pembaruan penanganan insiden operasional berikut untuk menjadi perhatian dan tindak lanjut.\n\n" +
         "[" + inc.ticketId + "]\n" +
@@ -1628,7 +1664,14 @@
         "PT Energi Mega Persada Tbk\n\n" +
         "Follow up otomatis oleh system monitoring security terintegrasi";
 
-      const gmailUrl = "https://mail.google.com/mail/?view=cm&fs=1&to=&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      // Salin teks lengkap ke Clipboard sebagai cadangan instan
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullBodyForClipboard).catch(function(){});
+      }
+
+      showToast('Draf email dibuka di Gmail! (Teks lengkap juga disalin ke clipboard)', 'success');
+
+      const gmailUrl = "https://mail.google.com/mail/?view=cm&fs=1&to=&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(emailBody);
       window.open(gmailUrl, "_blank");
     }
 
