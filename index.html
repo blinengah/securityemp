@@ -1586,7 +1586,7 @@
     }
 
     /**
-     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN (CLEAN & CONCISE FORMAT)
+     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN (CLEAN & CONCISE FORMAT WITH FOOTER)
      */
     function triggerFollowUpEmail(ticketId) {
       const inc = currentIncidentList.find(i => i.ticketId === ticketId);
@@ -1619,13 +1619,14 @@
         "Update Terakhir:\n" +
         cleanAlasan + "\n\n" +
         "Tindak Lanjut:\n" +
-        "• Mohon PIC/Tim terkait dapat melanjutkan penanganan kasus dan memperbarui perkembangan melalui sistem monitoring sesuai progres terakhir di lapangan.\n" +
-        "• Mohon agar target penyelesaian yang telah ditetapkan menjadi perhatian dan dapat dipenuhi sesuai waktu yang ditargetkan.\n\n" +
+        "• Mohon PIC/Tim terkait dapat melanjutkan penanganan kasus dan memperbarui perkembangan melalui email sesuai progres terakhir di lapangan.\n" +
+        "• Mohon agar target penyelesaian yang telah ditetapkan menjadi perhatian dan dapat dipenuhi sesuai waktu yang ditargetkan. Dan jika ada kendala dilapangan agar mengkomunikasikannya dengan management terkait.\n\n" +
         "Terima kasih atas perhatian, koordinasi, dan kerja samanya.\n\n" +
         "Hormat kami,\n" +
         "SIM-BUJP Operational Monitoring\n" +
         "Security Monitoring & Operational Control\n" +
-        "PT Energi Mega Persada Tbk";
+        "PT Energi Mega Persada Tbk\n\n" +
+        "Follow up otomatis oleh system monitoring security terintegrasi";
 
       const gmailUrl = "https://mail.google.com/mail/?view=cm&fs=1&to=&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
       window.open(gmailUrl, "_blank");
