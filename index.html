@@ -1586,7 +1586,7 @@
     }
 
     /**
-     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN (EXECUTIVE CORPORATE FORMAT)
+     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN (CLEAN & CONCISE FORMAT)
      */
     function triggerFollowUpEmail(ticketId) {
       const inc = currentIncidentList.find(i => i.ticketId === ticketId);
@@ -1606,31 +1606,22 @@
 
       const body = "Yth. Bapak/Ibu Rekan dan Tim Terkait,\n" +
         "Dengan hormat,\n\n" +
-        "Berikut kami sampaikan pembaruan tindak lanjut penanganan insiden operasional yang tercatat dalam sistem monitoring SIM-BUJP, untuk menjadi perhatian dan ditindaklanjuti sesuai kewenangan masing-masing.\n\n" +
-        "========================================\n" +
-        "INFORMASI INSIDEN\n" +
-        "========================================\n" +
-        "• Nomor Tiket         : " + inc.ticketId + "\n" +
+        "Kami menyampaikan pembaruan penanganan insiden operasional berikut untuk menjadi perhatian dan tindak lanjut.\n\n" +
+        "[" + inc.ticketId + "]\n" +
+        "Status: " + inc.status + "\n" +
+        "Kejadian: " + inc.jenisKejadian + "\n\n" +
         "• Tanggal Kejadian    : " + tglFormatted + "\n" +
         "• BUJP Operasional    : " + inc.bujpName + "\n" +
-        "• Jenis Kejadian      : " + inc.jenisKejadian + "\n" +
         "• PIC Penanganan      : " + cleanPic + "\n" +
-        "• Target Penyelesaian : " + targetCloseFormatted + "\n" +
-        "• Status              : " + inc.status + "\n\n" +
-        "========================================\n" +
-        "RINGKASAN INSIDEN\n" +
-        "========================================\n" +
+        "• Target Penyelesaian : " + targetCloseFormatted + "\n\n" +
+        "Ringkasan Insiden:\n" +
         cleanDeskripsi + "\n\n" +
-        "========================================\n" +
-        "PEMBARUAN TERAKHIR\n" +
-        "========================================\n" +
+        "Update Terakhir:\n" +
         cleanAlasan + "\n\n" +
-        "========================================\n" +
-        "TINDAK LANJUT YANG DIPERLUKAN\n" +
-        "========================================\n" +
-        "1. Mohon agar PIC/Tim terkait dapat menindaklanjuti perkembangan penanganan kasus tersebut dan memberikan pembaruan status melalui sistem monitoring sesuai progres terakhir di lapangan.\n" +
-        "2. Mohon perhatian terhadap target penyelesaian yang telah ditetapkan agar proses penanganan dapat diselesaikan sesuai waktu yang ditargetkan.\n\n" +
-        "Demikian disampaikan. Terima kasih atas perhatian, koordinasi, dan kerja samanya.\n\n" +
+        "Tindak Lanjut:\n" +
+        "• Mohon PIC/Tim terkait dapat melanjutkan penanganan kasus dan memperbarui perkembangan melalui sistem monitoring sesuai progres terakhir di lapangan.\n" +
+        "• Mohon agar target penyelesaian yang telah ditetapkan menjadi perhatian dan dapat dipenuhi sesuai waktu yang ditargetkan.\n\n" +
+        "Terima kasih atas perhatian, koordinasi, dan kerja samanya.\n\n" +
         "Hormat kami,\n" +
         "SIM-BUJP Operational Monitoring\n" +
         "Security Monitoring & Operational Control\n" +
