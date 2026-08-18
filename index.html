@@ -1237,6 +1237,9 @@
                   <button onclick="openModal('${inc.ticketId}')" class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1" title="Update / Tindak Lanjut">
                     <i class="fa-solid fa-pen"></i> Handle
                   </button>
+                  <button onclick="triggerFollowUpEmail('${inc.ticketId}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1 shadow-sm" title="Kirim / Buat Draf Email Follow Up">
+                    <i class="fa-solid fa-paper-plane"></i> Follow Up
+                  </button>
                 </div>
               </td>
             </tr>
@@ -1562,6 +1565,57 @@
           handleError(err);
         });
     }
+
+    /**
+     * GENERATE DRAF EMAIL FOLLOW-UP INSIDEN
+     */
+    function triggerFollowUpEmail(ticketId) {
+      const inc = currentIncidentList.find(i => i.ticketId === ticketId);
+      if (!inc) {
+        showToast('Data tiket insiden tidak ditemukan.', 'error');
+        return;
+      }
+
+      const subject = `[FOLLOW-UP INSIDEN] [${inc.ticketId}] ${inc.jenisKejadian} - ${inc.bujpName} (${inc.tanggal})`;
+      
+      const cleanDeskripsi = (inc.deskripsi || '-').replace(/\*/g, '');
+      const cleanAlasan = (inc.alasanOpen && inc.alasanOpen !== '-') ? inc.alasanOpen.replace(/\*/g, '') : '-';
+
+      const body = `Yth. Rekan / Tim Terkait,
+
+Berikut kami sampaikan rincian tindak lanjut penanganan insiden operasional untuk dapat di-follow up:
+
+========================================
+INFORMASI TIKET INSIDEN
+========================================
+• Nomor Tiket         : ${inc.ticketId}
+• Tanggal Kejadian    : ${inc.tanggal}
+• BUJP Operasional    : ${inc.bujpName}
+• Jenis Kejadian      : ${inc.jenisKejadian}
+• Status Saat Ini     : ${inc.status}
+• PIC Ditugaskan      : ${inc.picFollowUp || 'Belum Ditugaskan'}
+• Target Selesai      : ${inc.targetClose || '-'}
+
+RINGKASAN & KRONOLOGI:
+${cleanDeskripsi}
+
+UPDATE / CATATAN PROGRES TERKINI:
+${cleanAlasan}
+
+========================================
+Mohon bantuan untuk menindaklanjuti dan memberikan update perkembangan penanganan kasus di lapangan.
+
+Terima kasih atas perhatian dan kerjasamanya.
+
+Salam,
+SIM-BUJP Operational Monitoring`;
+
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.open(gmailUrl, '_blank');
+    }
+
+    function openViewModal(ticketId) {
+      document.getElementById('viewModalTitle').innerText = `Detail & Lifecycle [${ticketId}]`;
 
     function openViewModal(ticketId) {
       document.getElementById('viewModalTitle').innerText = `Detail & Lifecycle [${ticketId}]`;
