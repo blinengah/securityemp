@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIM-BUJP Operational Monitoring</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .touch-scroll { -webkit-overflow-scrolling: touch; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- TOP HEADER NAVBAR -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="bg-blue-600 p-2 rounded-lg text-white">
+          <i class="fa-solid fa-shield-halved text-xl"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">SIM-BUJP</h1>
+          <p class="text-xs text-slate-400">Monitoring Laporan & Incident Lifecycle Management</p>
+        </div>
+      </div>
+      
+      <!-- Controls Header -->
+      <div class="flex items-center space-x-2 sm:space-x-3">
+        <input type="date" id="filterDate" class="bg-slate-800 text-white text-xs sm:text-sm rounded-lg border border-slate-700 px-2.5 sm:px-3 py-1.5 focus:outline-none focus:border-blue-500" onchange="loadDashboardData()">
+        
+        <button onclick="openManualReportModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition shadow-md">
+          <i class="fa-solid fa-plus"></i>
+          <span class="hidden md:inline">Input Manual</span>
+        </button>
+
+        <button onclick="triggerEmailSync()" id="btnSync" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition shadow-md">
+          <i class="fa-solid fa-sync" id="syncIcon"></i>
+          <span class="hidden md:inline">Sync Email</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TAB MODE BAR (TOUCH-OPTIMIZED FOR SMARTPHONE & TABLET) -->
+  <div class="bg-slate-800 border-b border-slate-700 text-white">
+    <div class="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 flex items-center justify-between min-h-[48px] overflow-x-auto no-scrollbar touch-scroll">
+      <div class="flex space-x-1 whitespace-nowrap py-1">
+        <button onclick="switchViewMode('daily')" id="tabDaily" class="px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg bg-slate-100 text-slate-900 border-t-2 border-blue-600 transition flex items-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-calendar-day"></i> Monitoring Harian
+        </button>
+        <button onclick="switchViewMode('monthly')" id="tabMonthly" class="px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-calendar-days"></i> Analisis Kepatuhan Bulanan
+        </button>
+        <button onclick="switchViewMode('monthly_reports')" id="tabMonthlyReports" class="px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-folder-closed"></i> Laporan Bulanan BUJP
+        </button>
+      </div>
+
+      <!-- Controls Mode Bulanan -->
+      <div id="monthlyControls" class="hidden items-center space-x-2 py-1 shrink-0 ms-2">
+        <select id="filterMonth" class="bg-slate-900 text-white text-xs rounded-lg border border-slate-700 px-2.5 py-1 focus:outline-none" onchange="loadMonthlyData()">
+          <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+          <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+          <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+          <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+        </select>
+        <select id="filterYear" class="bg-slate-900 text-white text-xs rounded-lg border border-slate-700 px-2.5 py-1 focus:outline-none" onchange="loadMonthlyData()">
+          <option value="2026">2026</option><option value="2025">2025</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- NOTIFICATION ALERT BANNER -->
+    <div id="toastAlert" class="hidden p-4 rounded-xl shadow-md text-sm flex items-center justify-between transition-all">
+      <div class="flex items-center space-x-3">
+        <i id="toastIcon" class="fa-solid text-lg"></i>
+        <span id="toastMessage" class="font-medium"></span>
+      </div>
+      <button onclick="hideToast()" class="text-slate-500 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- METRICS CARDS GRID -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Kepatuhan Operasional</p>
+          <h2 class="text-3xl font-extrabold text-slate-900 mt-1" id="metricCompliance">0%</h2>
+          <p class="text-xs text-slate-500 mt-1" id="metricComplianceDetail">0 dari 0 BUJP</p>
+        </div>
+        <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-chart-pie"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Laporan Diterima</p>
+          <h2 class="text-3xl font-extrabold text-emerald-600 mt-1" id="metricSubmitted">0</h2>
+          <p class="text-xs text-slate-500 mt-1">Laporan terverifikasi</p>
+        </div>
+        <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-file-circle-check"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">BUJP Belum Kirim</p>
+          <h2 class="text-3xl font-extrabold text-rose-600 mt-1" id="metricMissing">0</h2>
+          <p class="text-xs text-slate-500 mt-1">Perlu di-follow up</p>
+        </div>
+        <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Kejadian Aktif (Open)</p>
+          <h2 class="text-3xl font-extrabold text-amber-600 mt-1" id="metricActiveIncidents">0</h2>
+          <p class="text-xs text-slate-500 mt-1" id="metricIncidentBreakdown">0 Open | 0 In Progress</p>
+        </div>
+        <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-bullhorn"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: GAUGE METER & TREN MINGGUAN -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-5 flex flex-col">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+          <div class="flex items-center space-x-2">
+            <div class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i class="fa-solid fa-gauge-high text-base"></i></div>
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">Gauge Meter Kepatuhan Harian</h3>
+              <p class="text-[11px] text-slate-400">Proporsi Kepatuhan Pengiriman Laporan Tanggal Terpilih</p>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-64 w-full flex items-center justify-center">
+          <canvas id="chartWilayah"></canvas>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-5 flex flex-col">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+          <div class="flex items-center space-x-2">
+            <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fa-solid fa-chart-line text-base"></i></div>
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">Tren Kepatuhan Mingguan</h3>
+              <p class="text-[11px] text-slate-400">Progres Kepatuhan Seluruh BUJP dalam 1 Minggu Berjalan (Senin - Minggu)</p>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-64 w-full flex-grow">
+          <canvas id="chartBUJP"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- SECTION 1.5: DAFTAR REKAPITULASI LAPORAN HARIAN DITERIMA -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-file-signature text-emerald-600"></i>
+          <h3 class="font-bold text-slate-800">Daftar Rekapitulasi Laporan Harian Diterima</h3>
+        </div>
+        <span class="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold" id="badgeSubmittedCount">0 Laporan</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-100/70 text-slate-600 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
+              <th class="py-3 px-4">BUJP / Wilayah</th>
+              <th class="py-3 px-4">Periode Laporan</th>
+              <th class="py-3 px-4">Waktu Terima</th>
+              <th class="py-3 px-4">Kepatuhan</th>
+              <th class="py-3 px-4">Ada Kejadian?</th>
+              <th class="py-3 px-4">Ringkasan Info / Update Harian</th>
+              <th class="py-3 px-4 text-center">Aksi / Lampiran</th>
+            </tr>
+          </thead>
+          <tbody id="tableSubmittedBody" class="divide-y divide-slate-100 text-slate-700">
+            <tr><td colspan="7" class="text-center py-6 text-slate-400">Memuat laporan harian diterima...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INCIDENT LIFECYCLE MANAGEMENT BOARD -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-list-check text-amber-500"></i>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Monitoring & Control Tiket Kejadian / Insiden</h3>
+            <p class="text-xs text-slate-500">Memastikan seluruh peristiwa di-follow up hingga Case Closed</p>
+          </div>
+        </div>
+        <button onclick="openCreateIncidentModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-md font-semibold shrink-0">
+          <i class="fa-solid fa-plus"></i>
+          <span>Buat Tiket Insiden</span>
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-100/70 text-slate-600 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
+              <th class="py-3 px-4">Tanggal Kejadian</th>
+              <th class="py-3 px-4">BUJP</th>
+              <th class="py-3 px-4">Jenis & Deskripsi Kejadian</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4">PIC & Update / Catatan</th>
+              <th class="py-3 px-4">Target Close</th>
+              <th class="py-3 px-4 text-center">Aksi Update</th>
+            </tr>
+          </thead>
+          <tbody id="tableIncidentBody" class="divide-y divide-slate-100 text-slate-700">
+            <tr><td colspan="7" class="text-center py-6 text-slate-400">Memuat tiket kejadian...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SECTION CONTAINER ANALISIS BULANAN -->
+  <div id="viewMonthlyContainer" class="hidden space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-5 flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <div class="flex items-center space-x-2">
+          <div class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i class="fa-solid fa-chart-line text-base"></i></div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Grafik Tren Pengiriman Laporan Harian Bulanan</h3>
+            <p class="text-[11px] text-slate-400">Akumulasi Laporan Tepat Waktu, Terlambat & Mangkir</p>
+          </div>
+        </div>
+      </div>
+      <div class="relative h-72 w-full">
+        <canvas id="chartMonthlyTrend"></canvas>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <div class="p-1.5 bg-emerald-100 text-emerald-700 rounded-md"><i class="fa-solid fa-table-cells text-sm"></i></div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Matriks Heatmap Kepatuhan BUJP Bulanan</h3>
+            <p class="text-[11px] text-slate-400">Pemantauan visual status pengiriman laporan harian per tanggal</p>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-3 text-[11px]">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Tepat Waktu</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Terlambat</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Belum Kirim</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-200 inline-block"></span> Belum Lewat</span>
+          <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded-full bg-rose-600 text-white font-black inline-flex items-center justify-center text-[9px] shadow-sm">!</span> Ada Incident</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto p-4">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr id="heatmapHeaderRow" class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-[11px]">
+              <th class="py-2.5 px-3 sticky left-0 bg-slate-100 z-10 border-r border-slate-200 min-w-[160px]">BUJP / Wilayah</th>
+            </tr>
+          </thead>
+          <tbody id="heatmapTableBody" class="divide-y divide-slate-100">
+            <tr><td colspan="32" class="text-center py-8 text-slate-400">Memuat matriks heatmap kepatuhan...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- SECTION CONTAINER LAPORAN BULANAN BUJP -->
+  <div id="viewMonthlyReportsContainer" class="hidden space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="p-2.5 bg-indigo-100 text-indigo-700 rounded-xl">
+          <i class="fa-solid fa-folder-open text-lg"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-800 text-base leading-tight">Manajemen Laporan Bulanan BUJP</h3>
+          <p class="text-xs text-slate-400">Pengawasan penyerahan berkas rekapitulasi operasional bulanan (Cutoff Tanggal 3)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <select id="mthReportMonth" class="bg-slate-900 text-white text-xs rounded-lg border border-slate-700 px-3 py-2 focus:outline-none" onchange="loadMonthlyReportData()">
+          <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+          <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+          <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+          <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+        </select>
+        <select id="mthReportYear" class="bg-slate-900 text-white text-xs rounded-lg border border-slate-700 px-3 py-2 focus:outline-none" onchange="loadMonthlyReportData()">
+          <option value="2026">2026</option><option value="2025">2025</option>
+        </select>
+
+        <button onclick="openManualMonthlyModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-md font-semibold">
+          <i class="fa-solid fa-plus"></i> Input Manual Bulanan
+        </button>
+
+        <button onclick="triggerMonthlyEmailSync()" id="btnSyncMonthly" class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-3 py-2 rounded-lg flex items-center gap-2 transition shadow-md">
+          <i class="fa-solid fa-sync" id="syncMonthlyIcon"></i> Sync Email Bulanan
+        </button>
+      </div>
+    </div>
+
+    <!-- METRICS CARDS BULANAN -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Kepatuhan Bulanan</p>
+          <h2 class="text-3xl font-extrabold text-indigo-700 mt-1" id="mthMetricCompliance">0%</h2>
+          <p class="text-xs text-slate-500 mt-1" id="mthMetricComplianceDetail">0 dari 0 BUJP</p>
+        </div>
+        <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-square-check"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Berkas Diterima</p>
+          <h2 class="text-3xl font-extrabold text-emerald-600 mt-1" id="mthMetricSubmitted">0</h2>
+          <p class="text-xs text-slate-500 mt-1" id="mthMetricOnTimeDetail">0 On-Time | 0 Terlambat</p>
+        </div>
+        <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-file-pdf"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Belum Serahkan</p>
+          <h2 class="text-3xl font-extrabold text-rose-600 mt-1" id="mthMetricMissing">0</h2>
+          <p class="text-xs text-slate-500 mt-1">Perlu di-follow up</p>
+        </div>
+        <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-clock"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-slate-500 tracking-wider">Status Review PIC</p>
+          <h2 class="text-3xl font-extrabold text-amber-600 mt-1" id="mthMetricPending">0</h2>
+          <p class="text-xs text-slate-500 mt-1" id="mthMetricReviewBreakdown">0 Approved | 0 Revisi</p>
+        </div>
+        <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-clipboard-check"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABEL REKAPITULASI LAPORAN BULANAN -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-list-check text-indigo-600"></i>
+          <h3 class="font-bold text-slate-800">Daftar Berkas Laporan Bulanan Diterima</h3>
+        </div>
+        <span class="text-xs bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full font-bold" id="badgeMonthlySubmittedCount">0 Berkas</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-100/70 text-slate-600 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
+              <th class="py-3 px-4">BUJP / Wilayah</th>
+              <th class="py-3 px-4">Periode</th>
+              <th class="py-3 px-4">Waktu Terima</th>
+              <th class="py-3 px-4">Kepatuhan</th>
+              <th class="py-3 px-4">Status Review PIC</th>
+              <th class="py-3 px-4">Catatan Reviewer</th>
+              <th class="py-3 px-4 text-center">Aksi / PDF</th>
+            </tr>
+          </thead>
+          <tbody id="tableMonthlySubmittedBody" class="divide-y divide-slate-100 text-slate-700">
+            <tr><td colspan="7" class="text-center py-6 text-slate-400">Memuat data laporan bulanan...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MATRIKS HEATMAP BULANAN (JANUARI - DESEMBER) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center space-x-2">
+          <div class="p-1.5 bg-indigo-100 text-indigo-700 rounded-md"><i class="fa-solid fa-table-cells text-sm"></i></div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Matriks Heatmap Kepatuhan Laporan Bulanan (Januari - Desember)</h3>
+            <p class="text-[11px] text-slate-400">Pemantauan visual penyerahan laporan bulanan per bulan (Cutoff tanggal 3 bulan berikutnya)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-3 text-[11px]">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Tepat Waktu</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Terlambat</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Belum Kirim</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-200 inline-block"></span> Belum Lewat</span>
+          <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded-full bg-rose-600 text-white font-black inline-flex items-center justify-center text-[9px] shadow-sm">!</span> Ada Incident</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto p-4">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-[11px]">
+              <th class="py-2.5 px-3 sticky left-0 bg-slate-100 z-10 border-r border-slate-200 min-w-[180px]">BUJP / Wilayah</th>
+              <th class="py-2.5 px-1.5 text-center">Jan</th>
+              <th class="py-2.5 px-1.5 text-center">Feb</th>
+              <th class="py-2.5 px-1.5 text-center">Mar</th>
+              <th class="py-2.5 px-1.5 text-center">Apr</th>
+              <th class="py-2.5 px-1.5 text-center">Mei</th>
+              <th class="py-2.5 px-1.5 text-center">Jun</th>
+              <th class="py-2.5 px-1.5 text-center">Jul</th>
+              <th class="py-2.5 px-1.5 text-center">Agu</th>
+              <th class="py-2.5 px-1.5 text-center">Sep</th>
+              <th class="py-2.5 px-1.5 text-center">Okt</th>
+              <th class="py-2.5 px-1.5 text-center">Nov</th>
+              <th class="py-2.5 px-1.5 text-center">Des</th>
+            </tr>
+          </thead>
+          <tbody id="tableMonthlyHeatmapBody" class="divide-y divide-slate-100">
+            <tr><td colspan="13" class="text-center py-8 text-slate-400">Memuat matriks heatmap bulanan...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL FORM INPUT MANUAL LAPORAN HARIAN -->
+  <div id="modalManualReport" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-emerald-800 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-file-circle-plus text-emerald-300"></i>
+          Input Laporan Harian BUJP (Manual)
+        </h3>
+        <button type="button" onclick="closeManualReportModal()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formManualReport" onsubmit="handleSaveManualReport(event)" class="p-6 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pilih BUJP <span class="text-rose-500">*</span></label>
+          <select id="manualBujpId" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" required>
+            <option value="">-- Pilih BUJP --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tanggal Periode Laporan <span class="text-rose-500">*</span></label>
+            <input type="date" id="manualTanggal" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Kepatuhan</label>
+            <select id="manualStatusKepatuhan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="ON-TIME">ON-TIME (Tepat Waktu)</option>
+              <option value="TERLAMBAT">TERLAMBAT</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Upload Lampiran File PDF (Otomatis ke Drive)</label>
+          <input type="file" id="manualPdfFile" accept="application/pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-300 rounded-lg cursor-pointer">
+          <p class="text-[11px] text-slate-400 mt-1">File tersimpan otomatis di Google Drive <span class="font-mono text-emerald-600">SIM-BUJP_PDF_Reports</span></p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Catatan Informasi / Update Harian (Opsional)</label>
+          <textarea id="manualInfoHarian" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="Tuliskan poin penting harian..."></textarea>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="manualHasIncident" class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" onchange="toggleManualIncidentFields()">
+            <span class="text-sm font-bold text-slate-800">Terdapat Kejadian / Insiden Khusus Hari Ini?</span>
+          </label>
+        </div>
+
+        <div id="manualIncidentSection" class="hidden space-y-3 p-3.5 bg-amber-50 rounded-xl border border-amber-200">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-amber-800 uppercase mb-1">Jenis Kejadian</label>
+              <input type="text" id="manualJenisKejadian" class="w-full border border-amber-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Pencurian, Kebakaran, dll">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-amber-800 uppercase mb-1">Status Kejadian Awal</label>
+              <select id="manualStatusKejadian" class="w-full border border-amber-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <option value="OPEN">OPEN (Belum Selesai)</option>
+                <option value="IN PROGRESS">IN PROGRESS (Sedang Ditindaklanjuti)</option>
+                <option value="CLOSED">CLOSED (Selesai / Tuntas)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-amber-800 uppercase mb-1">Deskripsi Ringkas Kejadian</label>
+            <input type="text" id="manualDeskripsiKejadian" class="w-full border border-amber-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Ringkasan lokasi & dampak...">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-amber-800 uppercase mb-1">Catatan Kejadian / Tindak Lanjut Awal</label>
+            <textarea id="manualCatatanKejadian" rows="2" class="w-full border border-amber-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Kronologi singkat..."></textarea>
+          </div>
+        </div>
+
+        <div class="pt-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 border-t border-slate-100 shrink-0">
+          <button type="button" onclick="closeManualReportModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium text-center">Batal</button>
+          <button type="submit" id="btnSaveManual" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Laporan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL UPDATE INCIDENT STATUS -->
+  <div id="modalIncident" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-blue-400"></i>
+          Update Follow-Up Tiket Incident
+        </h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formUpdateIncident" onsubmit="handleSaveIncident(event)" class="p-6 space-y-4">
+        <input type="hidden" id="modalTicketId">
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Tiket</label>
+          <select id="modalStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" onchange="toggleReasonRequirement()">
+            <option value="OPEN">OPEN (Belum Selesai)</option>
+            <option value="IN PROGRESS">IN PROGRESS (Sedang Ditindaklanjuti)</option>
+            <option value="CLOSED">CLOSED (Selesai / Tuntas)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">PIC Follow-Up</label>
+          <input type="text" id="modalPic" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Nama Petugas / Tim PIC" required>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">
+            Update / Catatan Progress <span id="reqBadge" class="text-rose-500">*</span>
+          </label>
+          <textarea id="modalAlasan" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Tuliskan rincian update..."></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Target Tanggal Selesai (Target Close)</label>
+          <input type="date" id="modalTargetClose" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Upload Bukti Update / Lampiran File (PDF / Gambar) - Opsional</label>
+          <input type="file" id="modalIncidentFile" accept="application/pdf,image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-slate-300 rounded-lg cursor-pointer">
+        </div>
+
+        <div class="pt-3 flex justify-end space-x-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium">Batal</button>
+          <button type="submit" id="btnSaveModal" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL BUAT TIKET INCIDENT MANDIRI -->
+  <div id="modalCreateIncident" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-amber-700 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-amber-200"></i>
+          Pendaftaran Tiket Insiden Baru (Mandiri)
+        </h3>
+        <button type="button" onclick="closeCreateIncidentModal()" class="text-slate-200 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formCreateIncident" onsubmit="handleSaveCreateIncident(event)" class="p-6 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pilih BUJP / Wilayah <span class="text-rose-500">*</span></label>
+          <select id="createIncBujpId" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" required>
+            <option value="">-- Pilih BUJP --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tanggal Kejadian <span class="text-rose-500">*</span></label>
+            <input type="date" id="createIncTanggal" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Tiket Awal</label>
+            <select id="createIncStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+              <option value="OPEN">OPEN (Belum Selesai)</option>
+              <option value="IN PROGRESS">IN PROGRESS (Sedang Ditindaklanjuti)</option>
+              <option value="CLOSED">CLOSED (Selesai / Tuntas)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Jenis Kejadian <span class="text-rose-500">*</span></label>
+          <input type="text" id="createIncJenis" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Vehicle Incident, Pencurian, Asusila, dll" required>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Deskripsi Ringkas Kejadian <span class="text-rose-500">*</span></label>
+          <input type="text" id="createIncDeskripsi" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Ringkasan insiden, lokasi, dan dampak..." required>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">PIC Follow-Up</label>
+            <input type="text" id="createIncPic" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Nama Petugas / Tim PIC">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Target Tanggal Selesai (Target Close)</label>
+            <input type="date" id="createIncTargetClose" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Catatan Kronologi / Tindak Lanjut Awal</label>
+          <textarea id="createIncCatatan" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Tuliskan detail kronologi awal..."></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Upload Bukti Lampiran (PDF / Gambar) - Opsional</label>
+          <input type="file" id="createIncFile" accept="application/pdf,image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 border border-slate-300 rounded-lg cursor-pointer">
+        </div>
+
+        <div class="pt-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 border-t border-slate-100 shrink-0">
+          <button type="button" onclick="closeCreateIncidentModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium text-center">Batal</button>
+          <button type="submit" id="btnSaveCreateInc" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Daftarkan Tiket Insiden
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL VIEW DETAIL & INCIDENT LIFECYCLE -->
+  <div id="modalViewLifecycle" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center space-x-3">
+          <div class="bg-blue-600 p-2 rounded-lg text-white">
+            <i class="fa-solid fa-timeline text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base leading-tight" id="viewModalTitle">Detail & Lifecycle Tiket</h3>
+            <p class="text-xs text-slate-400" id="viewModalSubtitle">Rekam jejak dan kronologi penanganan insiden</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeViewModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <div class="p-6 space-y-6 overflow-y-auto" id="viewModalContent">
+        <div class="text-center py-10 text-slate-400">
+          <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-2 text-blue-600"></i>
+          <p class="text-sm">Memuat detail & riwayat lifecycle...</p>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+        <button type="button" onclick="closeViewModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PDF IFRAME VIEWER -->
+  <div id="modalPdfViewer" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md hidden z-[60] flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center space-x-2.5">
+          <div class="p-2 bg-rose-600 rounded-lg text-white">
+            <i class="fa-solid fa-file-pdf text-base"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm leading-tight" id="pdfModalTitle">Preview Lampiran PDF Laporan</h3>
+            <p class="text-[11px] text-slate-400">Dokumen resmi terverifikasi SIM-BUJP</p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2">
+          <a id="pdfModalExternalLink" href="#" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Tab Baru
+          </a>
+          <button type="button" onclick="closePdfIframeModal()" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+      </div>
+      <div class="flex-grow bg-slate-100 relative">
+        <iframe id="pdfIframe" class="w-full h-full border-0" src="about:blank"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL LAPORAN HARIAN -->
+  <div id="modalReportDetail" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md hidden z-50 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center space-x-3">
+          <div class="bg-emerald-600 p-2 rounded-lg text-white">
+            <i class="fa-solid fa-file-lines text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base leading-tight" id="reportDetailTitle">Detail Laporan Harian BUJP</h3>
+            <p class="text-xs text-slate-400" id="reportDetailSubtitle">Rincian informasi update harian & berkas PDF</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeReportDetailModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <div class="p-6 space-y-5 overflow-y-auto" id="reportDetailContent"></div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+        <button type="button" onclick="closeReportDetailModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL REVIEW LAPORAN BULANAN -->
+  <div id="modalReviewMonthly" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all">
+      <div class="bg-indigo-900 text-white px-6 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-clipboard-check text-indigo-300"></i>
+          Review & Verifikasi Laporan Bulanan
+        </h3>
+        <button type="button" onclick="closeMonthlyReviewModal()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formReviewMonthly" onsubmit="handleSaveMonthlyReview(event)" class="p-6 space-y-4">
+        <input type="hidden" id="modalMthReportId">
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Verifikasi / Review</label>
+          <select id="modalMthReviewStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" onchange="toggleMonthlyReviewNotice()">
+            <option value="APPROVED">APPROVED (Disetujui & Sesuai)</option>
+            <option value="PERLU REVISI">PERLU REVISI (Ada Catatan Perbaikan)</option>
+            <option value="MENUNGGU REVIEW">MENUNGGU REVIEW</option>
+          </select>
+          <p id="mthReviewNotice" class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200 mt-2 hidden">
+            <i class="fa-solid fa-paper-plane me-1"></i> Menyimpan dengan status <strong>PERLU REVISI</strong> akan otomatis membuka draf email ke PIC BUJP.
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Catatan / Feedback Evaluasi PIC</label>
+          <textarea id="modalMthReviewNotes" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Tuliskan catatan evaluasi dokumen..."></textarea>
+        </div>
+
+        <div class="pt-3 flex justify-end space-x-3 border-t border-slate-100">
+          <button type="button" onclick="closeMonthlyReviewModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium">Batal</button>
+          <button type="submit" id="btnSaveMthReview" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Hasil Review
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL INPUT MANUAL BULANAN -->
+  <div id="modalManualMonthlyReport" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-indigo-900 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-folder-plus text-indigo-300"></i>
+          Input Manual Laporan Bulanan BUJP
+        </h3>
+        <button type="button" onclick="closeManualMonthlyModal()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formManualMonthly" onsubmit="handleSaveManualMonthly(event)" class="p-6 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pilih BUJP <span class="text-rose-500">*</span></label>
+          <select id="manualMthBujpId" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+            <option value="">-- Pilih BUJP --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Periode Bulan <span class="text-rose-500">*</span></label>
+            <input type="month" id="manualMthPeriode" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Kepatuhan</label>
+            <select id="manualMthKepatuhan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="ON-TIME">ON-TIME (Tepat Waktu)</option>
+              <option value="TERLAMBAT">TERLAMBAT</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Upload File PDF Laporan Bulanan</label>
+          <input type="file" id="manualMthPdfFile" accept="application/pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-lg cursor-pointer">
+          <p class="text-[11px] text-slate-400 mt-1">Otomatis diarsipkan di Drive: <span class="font-mono text-indigo-600">SIM-BUJP_PDF_Reports_Monthly/YYYY-MM</span></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Review</label>
+            <select id="manualMthReviewStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="APPROVED">APPROVED (Disetujui)</option>
+              <option value="MENUNGGU REVIEW">MENUNGGU REVIEW</option>
+              <option value="PERLU REVISI">PERLU REVISI</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Catatan Evaluasi / Review</label>
+            <input type="text" id="manualMthCatatan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Catatan singkat...">
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="manualMthHasIncident" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+            <span class="text-sm font-bold text-slate-800">Terdapat Kejadian / Insiden Khusus pada Bulan Ini?</span>
+          </label>
+        </div>
+
+        <div class="pt-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 border-t border-slate-100 shrink-0">
+          <button type="button" onclick="closeManualMonthlyModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium text-center">Batal</button>
+          <button type="submit" id="btnSaveManualMth" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Laporan Bulanan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT LAPORAN HARIAN -->
+  <div id="modalEditDailyReport" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-amber-700 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-amber-200"></i>
+          Edit / Revisi Laporan Harian BUJP
+        </h3>
+        <button type="button" onclick="closeEditDailyModal()" class="text-slate-200 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formEditDaily" onsubmit="handleSaveEditDaily(event)" class="p-6 space-y-4 overflow-y-auto">
+        <input type="hidden" id="editDailyReportId">
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">BUJP Operasional</label>
+          <select id="editDailyBujpId" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" required></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Tanggal Periode Laporan</label>
+            <input type="date" id="editDailyTanggal" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Kepatuhan</label>
+            <select id="editDailyCompliance" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+              <option value="ON-TIME">ON-TIME (Tepat Waktu)</option>
+              <option value="TERLAMBAT">TERLAMBAT</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <label class="block text-xs font-bold text-slate-700 uppercase">Manajemen Lampiran PDF (Google Drive)</label>
+          <div id="editDailyCurrentPdfInfo" class="text-xs text-slate-600 flex items-center justify-between pb-1 border-b border-slate-200"></div>
+          <div class="flex items-center space-x-3 text-xs pt-1">
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="radio" name="editDailyFileAction" value="KEEP" checked onchange="toggleEditDailyFileInputs()" class="text-amber-600 focus:ring-amber-500">
+              <span class="font-medium text-slate-700">Pertahankan Berkas</span>
+            </label>
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="radio" name="editDailyFileAction" value="REPLACE" onchange="toggleEditDailyFileInputs()" class="text-amber-600 focus:ring-amber-500">
+              <span class="font-medium text-slate-700">Ganti PDF Baru</span>
+            </label>
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="radio" name="editDailyFileAction" value="DELETE" onchange="toggleEditDailyFileInputs()" class="text-rose-600 focus:ring-rose-500">
+              <span class="font-medium text-rose-600 font-bold">Hapus Berkas</span>
+            </label>
+          </div>
+          <div id="editDailyNewFileInputContainer" class="hidden pt-2">
+            <input type="file" id="editDailyNewFile" accept="application/pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-100 file:text-amber-800 border border-slate-300 rounded-lg cursor-pointer">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Catatan Informasi / Update Harian</label>
+          <textarea id="editDailyInfoHarian" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="Poin informasi harian..."></textarea>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="editDailyHasIncident" class="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500" onchange="toggleEditDailyIncidentFields()">
+            <span class="text-sm font-bold text-slate-800">Terdapat Kejadian / Insiden Khusus Hari Ini?</span>
+          </label>
+        </div>
+
+        <div id="editDailyIncidentSection" class="hidden space-y-3 p-3.5 bg-rose-50 rounded-xl border border-rose-200">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-rose-800 uppercase mb-1">Jenis Kejadian</label>
+              <input type="text" id="editDailyJenisKejadian" class="w-full border border-rose-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none" placeholder="Vehicle Incident, dll">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-rose-800 uppercase mb-1">Status Kejadian</label>
+              <select id="editDailyStatusKejadian" class="w-full border border-rose-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                <option value="OPEN">OPEN (Belum Selesai)</option>
+                <option value="IN PROGRESS">IN PROGRESS (Sedang Ditindaklanjuti)</option>
+                <option value="CLOSED">CLOSED (Selesai / Tuntas)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-rose-800 uppercase mb-1">Deskripsi Ringkas Kejadian</label>
+            <input type="text" id="editDailyDeskripsiKejadian" class="w-full border border-rose-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none" placeholder="Ringkasan insiden...">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-rose-800 uppercase mb-1">Catatan / Tindak Lanjut Kejadian</label>
+            <textarea id="editDailyCatatanKejadian" rows="2" class="w-full border border-rose-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none" placeholder="Kronologi insiden..."></textarea>
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end space-x-3 border-t border-slate-100 shrink-0">
+          <button type="button" onclick="closeEditDailyModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium">Batal</button>
+          <button type="submit" id="btnSaveEditDaily" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-md flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Laporan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT LAPORAN BULANAN -->
+  <div id="modalEditMonthlyReport" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-indigo-900 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-indigo-300"></i>
+          Edit / Revisi Laporan Bulanan BUJP
+        </h3>
+        <button type="button" onclick="closeEditMonthlyModal()" class="text-slate-200 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="formEditMonthly" onsubmit="handleSaveEditMonthly(event)" class="p-6 space-y-4 overflow-y-auto">
+        <input type="hidden" id="editMthReportId">
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">BUJP</label>
+          <select id="editMthBujpId" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" required></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Periode Bulan</label>
+            <input type="month" id="editMthPeriode" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Kepatuhan</label>
+            <select id="editMthKepatuhan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="ON-TIME">ON-TIME (Tepat Waktu)</option>
+              <option value="TERLAMBAT">TERLAMBAT</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <label class="block text-xs font-bold text-slate-700 uppercase">Manajemen Berkas PDF Bulanan</label>
+          <div id="editMthCurrentPdfInfo" class="text-xs text-slate-600 flex items-center justify-between pb-1 border-b border-slate-200"></div>
+          <div class="flex items-center space-x-3 text-xs pt-1">
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="radio" name="editMthFileAction" value="KEEP" checked onchange="toggleEditMthFileInputs()" class="text-indigo-600 focus:ring-indigo-500">
+              <span class="font-medium text-slate-700">Pertahankan Berkas</span>
+            </label>
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="radio" name="editMthFileAction" value="REPLACE" onchange="toggleEditMthFileInputs()" class="text-indigo-600 focus:ring-indigo-500">
+              <span class="font-medium text-slate-700">Ganti PDF Baru</span>
+            </label>
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="radio" name="editMthFileAction" value="DELETE" onchange="toggleEditMthFileInputs()" class="text-rose-600 focus:ring-rose-500">
+              <span class="font-medium text-rose-600 font-bold">Hapus Berkas</span>
+            </label>
+          </div>
+          <div id="editMthNewFileInputContainer" class="hidden pt-2">
+            <input type="file" id="editMthNewFile" accept="application/pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-100 file:text-indigo-800 border border-slate-300 rounded-lg cursor-pointer">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Review</label>
+            <select id="editMthReviewStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="APPROVED">APPROVED (Disetujui)</option>
+              <option value="MENUNGGU REVIEW">MENUNGGU REVIEW</option>
+              <option value="PERLU REVISI">PERLU REVISI</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Catatan Evaluasi / Review</label>
+            <input type="text" id="editMthCatatan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Catatan singkat...">
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="editMthHasIncident" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+            <span class="text-sm font-bold text-slate-800">Terdapat Kejadian / Insiden Khusus pada Bulan Ini?</span>
+          </label>
+        </div>
+
+        <div class="pt-3 flex justify-end space-x-3 border-t border-slate-100 shrink-0">
+          <button type="button" onclick="closeEditMonthlyModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm hover:bg-slate-50 font-medium">Batal</button>
+          <button type="submit" id="btnSaveEditMth" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Bulanan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CLIENT-SIDE JAVASCRIPT ENGINE WITH REST API BRIDGE -->
+  <script>
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxLLyQnNDstg7RJ8vqXeITE72Nq2OT6V_fhXMY2QTgRiSg4cfWoVAlFr9W9UY_z4iptIQ/exec";
+
+    let currentIncidentList = [];
+    let currentBujpDropdownList = [];
+    let currentSubmittedReports = [];
+    let chartWilayahInstance = null;
+    let chartBUJPInstance = null;
+    let chartMonthlyTrendInstance = null;
+    let currentViewMode = 'daily';
+
+    // JEMBATAN KOMUNIKASI REST API KE GOOGLE APPS SCRIPT
+    async function callGasApi(action, payload = {}) {
+      try {
+        const response = await fetch(GAS_API_URL, {
+          method: "POST",
+          mode: "cors",
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: JSON.stringify({ action: action, payload: payload })
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP Error ${response.status}: ${response.statusText}`);
+        }
+        
+        const data = await response.json();
+        if (data && data.success === false && data.message) {
+          throw new Error(data.message);
+        }
+        return data;
+      } catch (err) {
+        console.error(`[API ERROR: ${action}]`, err);
+        throw err;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const now = new Date();
+      now.setDate(now.getDate() - 1);
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const yesterdayStr = `${yyyy}-${mm}-${dd}`;
+
+      const filterDateEl = document.getElementById('filterDate');
+      const manualTanggalEl = document.getElementById('manualTanggal');
+
+      if (filterDateEl) filterDateEl.value = yesterdayStr;
+      if (manualTanggalEl) manualTanggalEl.value = yesterdayStr;
+
+      loadDashboardData();
+    });
+
+    function loadDashboardData() {
+      const selectedDate = document.getElementById('filterDate').value;
+      callGasApi('getDashboardMetrics', { selectedDateStr: selectedDate })
+        .then(renderDashboard)
+        .catch(handleError);
+    }
+
+    function renderDashboard(data) {
+      if (!data) return;
+
+      document.getElementById('metricCompliance').innerText = `${data.metrics.complianceRate}%`;
+      document.getElementById('metricComplianceDetail').innerText = `${data.metrics.submittedToday} dari ${data.metrics.totalBUJP} BUJP`;
+      document.getElementById('metricSubmitted').innerText = data.metrics.submittedToday;
+      document.getElementById('metricMissing').innerText = data.metrics.missingToday;
+      document.getElementById('metricActiveIncidents').innerText = data.metrics.openIncidents + data.metrics.inProgressIncidents;
+      document.getElementById('metricIncidentBreakdown').innerText = `${data.metrics.openIncidents} Open | ${data.metrics.inProgressIncidents} In Progress`;
+
+      if (data.bujpDropdownList) {
+        currentBujpDropdownList = data.bujpDropdownList;
+        populateBujpSelectOptions();
+      }
+
+      renderGaugeMeterChart(data.gaugeToday || {}, data.metrics.complianceRate || 0);
+      renderWeeklyChart(data.weeklyChartData || {});
+
+      currentSubmittedReports = data.submittedReports || [];
+
+      const submittedBody = document.getElementById('tableSubmittedBody');
+      const submittedList = data.submittedReports || [];
+      const badgeSubmitted = document.getElementById('badgeSubmittedCount');
+      if (badgeSubmitted) badgeSubmitted.innerText = `${submittedList.length} Laporan`;
+
+      if (submittedBody) {
+        if (submittedList.length === 0) {
+          submittedBody.innerHTML = `
+            <tr>
+              <td colspan="7" class="text-center py-6 text-slate-400">
+                <i class="fa-solid fa-inbox text-lg me-1"></i> Belum ada laporan harian yang diterima pada tanggal ini.
+              </td>
+            </tr>`;
+        } else {
+          submittedBody.innerHTML = submittedList.map(rep => {
+            let compBadge = rep.statusKepatuhan === 'ON-TIME' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200';
+            let incBadge = rep.adaKejadian === 'YA' ? 'bg-rose-100 text-rose-700 border-rose-200 font-bold' : 'bg-slate-100 text-slate-600 border-slate-200';
+            
+            let pdfBtn = (rep.pdfUrl && rep.pdfUrl.startsWith('http')) ? 
+              `<button onclick="openPdfIframeModal('${rep.pdfUrl}', '${rep.reportId}')" class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs px-2 py-1 rounded-md font-medium transition shadow-sm" title="Lihat Berkas PDF">
+                 <i class="fa-solid fa-file-pdf"></i> PDF
+               </button>` : `<span class="text-xs text-slate-400 italic">Tidak ada PDF</span>`;
+
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-4 font-semibold text-slate-800 text-xs">${rep.bujpName} <span class="text-slate-400 font-normal">(${rep.wilayah !== '-' ? rep.wilayah : rep.bujpId})</span></td>
+                <td class="py-3 px-4 text-xs font-mono font-bold text-blue-700">${rep.tanggal}</td>
+                <td class="py-3 px-4 text-xs font-mono text-slate-600">${rep.waktuKirim}</td>
+                <td class="py-3 px-4">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full font-bold border ${compBadge}">${rep.statusKepatuhan}</span>
+                </td>
+                <td class="py-3 px-4">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full border ${incBadge}">${rep.adaKejadian}</span>
+                </td>
+                <td class="py-3 px-4 text-xs text-slate-700 max-w-sm truncate" title="${rep.infoHarian}">
+                  ${rep.infoHarian !== '-' ? rep.infoHarian : '<span class="text-slate-400 italic">-</span>'}
+                </td>
+                <td class="py-3 px-4 text-center">
+                  <div class="flex items-center justify-center space-x-1.5">
+                    <button onclick="openReportDetailModal('${rep.reportId}')" class="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs px-2.5 py-1 rounded-md font-medium transition shadow-sm" title="Lihat Detail & Catatan">
+                      <i class="fa-solid fa-eye"></i> Detail
+                    </button>
+                    <button onclick="openEditDailyModal('${rep.reportId}')" class="inline-flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs px-2.5 py-1 rounded-md font-medium transition shadow-sm" title="Edit & Revisi Laporan">
+                      <i class="fa-solid fa-pen"></i> Edit
+                    </button>
+                    ${pdfBtn}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      currentIncidentList = data.activeIncidents;
+      const incidentBody = document.getElementById('tableIncidentBody');
+      if (data.activeIncidents.length === 0) {
+        incidentBody.innerHTML = `
+          <tr>
+            <td colspan="7" class="text-center py-6 text-slate-400">
+              <i class="fa-solid fa-shield-cat text-lg me-1"></i> Belum ada tiket kejadian tercatat.
+            </td>
+          </tr>`;
+      } else {
+        incidentBody.innerHTML = data.activeIncidents.map(inc => {
+          let badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
+          let rowOpacity = '';
+          if (inc.status === 'CLOSED') {
+            badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold';
+            rowOpacity = 'bg-slate-50/50 text-slate-600';
+          } else if (inc.status === 'IN PROGRESS') {
+            badgeClass = 'bg-amber-100 text-amber-700 border-amber-200 font-bold';
+          }
+          
+          let targetDisplay = inc.targetClose || '-';
+          if (inc.status === 'CLOSED') {
+            targetDisplay = `<span class="text-emerald-700 font-medium text-[11px] block" title="Waktu Aktual Selesai"><i class="fa-solid fa-check-double me-1"></i>${inc.actualClose !== '-' ? inc.actualClose.substring(0, 10) : 'Selesai'}</span>`;
+          } else if (inc.isOverdue) {
+            targetDisplay = `<span class="bg-rose-100 text-rose-700 font-bold px-2 py-0.5 rounded border border-rose-200 inline-flex items-center gap-1" title="OVERDUE: Melewati Target Tanggal Selesai"><i class="fa-solid fa-triangle-exclamation text-xs"></i> ${inc.targetClose}</span>`;
+          }
+
+          let updateNoteColor = inc.status === 'CLOSED' ? 'text-slate-600' : 'text-rose-600';
+
+          return `
+            <tr class="hover:bg-slate-50 transition ${rowOpacity}">
+              <td class="py-3 px-4 text-xs font-bold text-slate-600">${inc.tanggal}</td>
+              <td class="py-3 px-4 font-semibold text-slate-800 text-xs">${inc.bujpName}</td>
+              <td class="py-3 px-4">
+                <div class="font-bold text-xs text-slate-800">${inc.jenisKejadian}</div>
+                <div class="text-xs text-slate-600 truncate max-w-xs" title="${inc.deskripsi}">${formatWhatsAppMarkdown(inc.deskripsi)}</div>
+              </td>
+              <td class="py-3 px-4">
+                <span class="text-xs px-2.5 py-1 rounded-full font-bold border ${badgeClass}">${inc.status}</span>
+              </td>
+              <td class="py-3 px-4 text-xs max-w-xs">
+                <div class="font-semibold text-slate-700"><i class="fa-regular fa-user me-1"></i>${inc.picFollowUp || 'Belum Ditugaskan'}</div>
+                <div class="${updateNoteColor} italic mt-1 max-h-24 overflow-y-auto pr-1 leading-relaxed whitespace-pre-line">${inc.alasanOpen !== '-' ? formatWhatsAppMarkdown(inc.alasanOpen) : ''}</div>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600">${targetDisplay}</td>
+              <td class="py-3 px-4 text-center">
+                <div class="flex items-center justify-center space-x-1.5">
+                  <button onclick="openViewModal('${inc.ticketId}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1" title="Lihat Detail & Lifecycle">
+                    <i class="fa-solid fa-eye"></i> View
+                  </button>
+                  <button onclick="openModal('${inc.ticketId}')" class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1" title="Update / Tindak Lanjut">
+                    <i class="fa-solid fa-pen"></i> Handle
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderGaugeMeterChart(gaugeData, ratePct) {
+      const canvas = document.getElementById('chartWilayah');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (chartWilayahInstance) chartWilayahInstance.destroy();
+
+      const onTime = gaugeData.onTime || 0;
+      const late = gaugeData.late || 0;
+      const missing = gaugeData.missing || 0;
+
+      chartWilayahInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Tepat Waktu', 'Terlambat', 'Belum Kirim'],
+          datasets: [{
+            data: [onTime, late, missing],
+            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+            borderWidth: 3,
+            borderColor: '#ffffff',
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '72%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const val = context.raw || 0;
+                  const total = gaugeData.total || 1;
+                  const pct = Math.round((val / total) * 100);
+                  return ` ${context.label}: ${val} BUJP (${pct}%)`;
+                }
+              }
+            }
+          }
+        },
+        plugins: [{
+          id: 'gaugeCenterText',
+          beforeDraw(chart) {
+            const { width, height, ctx } = chart;
+            ctx.save();
+            ctx.font = 'bold 28px Inter, sans-serif';
+            ctx.fillStyle = '#1e293b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const centerY = (chart.chartArea.top + chart.chartArea.bottom) / 2 - 8;
+            ctx.fillText(`${ratePct}%`, width / 2, centerY);
+
+            ctx.font = '500 11px Inter, sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.fillText('KEPATUHAN', width / 2, centerY + 22);
+            ctx.restore();
+          }
+        }]
+      });
+    }
+
+    function renderWeeklyChart(weeklyData) {
+      const canvas = document.getElementById('chartBUJP');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (chartBUJPInstance) chartBUJPInstance.destroy();
+
+      const labels = weeklyData.labels || [];
+      const onTimeData = weeklyData.onTime || [];
+      const lateData = weeklyData.late || [];
+      const missingData = weeklyData.missing || [];
+      const futureData = weeklyData.future || [];
+
+      chartBUJPInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Tepat Waktu', data: onTimeData, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Terlambat', data: lateData, backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: 'Belum Kirim', data: missingData, backgroundColor: '#f43f5e', borderRadius: 4 },
+            { label: 'Belum Lewat', data: futureData, backgroundColor: '#cbd5e1', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+    }
+
+    function triggerEmailSync() {
+      const btnSync = document.getElementById('btnSync');
+      const icon = document.getElementById('syncIcon');
+      btnSync.disabled = true;
+      icon.classList.add('fa-spin');
+
+      callGasApi('processIncomingReports')
+        .then((res) => {
+          btnSync.disabled = false;
+          icon.classList.remove('fa-spin');
+          showToast(`Berhasil memproses ${res.processed} email laporan baru!`, 'success');
+          loadDashboardData();
+          if (typeof loadMonthlyData === 'function') loadMonthlyData();
+        })
+        .catch((err) => {
+          btnSync.disabled = false;
+          icon.classList.remove('fa-spin');
+          handleError(err);
+        });
+    }
+
+    function populateBujpSelectOptions() {
+      const select = document.getElementById('manualBujpId');
+      if (!select) return;
+      const currentVal = select.value;
+      select.innerHTML = `<option value="">-- Pilih BUJP --</option>` + 
+        currentBujpDropdownList.map(b => `<option value="${b.id}">${b.name} - ${b.wilayah}</option>`).join('');
+      select.value = currentVal;
+    }
+
+    function openManualReportModal() {
+      const tglEl = document.getElementById('manualTanggal');
+      const filterTgl = document.getElementById('filterDate');
+      if (tglEl && filterTgl) {
+        tglEl.value = filterTgl.value || new Date().toISOString().split('T')[0];
+      }
+      
+      const incEl = document.getElementById('manualHasIncident');
+      if (incEl) incEl.checked = false;
+      
+      toggleManualIncidentFields();
+      document.getElementById('modalManualReport').classList.remove('hidden');
+    }
+
+    function closeManualReportModal() {
+      document.getElementById('modalManualReport').classList.add('hidden');
+    }
+
+    function toggleManualIncidentFields() {
+      const incEl = document.getElementById('manualHasIncident');
+      const section = document.getElementById('manualIncidentSection');
+      if (!section) return;
+
+      if (incEl && incEl.checked) section.classList.remove('hidden');
+      else section.classList.add('hidden');
+    }
+
+    async function handleSaveManualReport(e) {
+      e.preventDefault();
+
+      const bujpId = document.getElementById('manualBujpId').value;
+      const tanggal = document.getElementById('manualTanggal').value;
+      const complianceStatus = document.getElementById('manualStatusKepatuhan').value;
+      const fileInput = document.getElementById('manualPdfFile');
+      const hasIncident = document.getElementById('manualHasIncident').checked;
+      const jenisKejadian = document.getElementById('manualJenisKejadian').value;
+      const statusKejadian = document.getElementById('manualStatusKejadian').value;
+      const deskripsiKejadian = document.getElementById('manualDeskripsiKejadian').value;
+      const catatanKejadian = document.getElementById('manualCatatanKejadian').value;
+      const infoHarian = document.getElementById('manualInfoHarian').value;
+
+      if (!bujpId || !tanggal) {
+        showToast('Pilih BUJP dan Tanggal Laporan terlebih dahulu.', 'error');
+        return;
+      }
+
+      const btnSave = document.getElementById('btnSaveManual');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      let fileData = null;
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+          });
+          fileData = { fileName: file.name, mimeType: file.type, base64: base64 };
+        } catch (fileErr) {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Laporan`;
+          showToast('Gagal membaca file PDF: ' + fileErr.message, 'error');
+          return;
+        }
+      }
+
+      const payload = {
+        bujpId: bujpId,
+        tanggal: tanggal,
+        complianceStatus: complianceStatus,
+        fileData: fileData,
+        hasIncident: hasIncident,
+        jenisKejadian: jenisKejadian,
+        statusKejadian: statusKejadian,
+        deskripsiKejadian: deskripsiKejadian,
+        catatanKejadian: catatanKejadian,
+        infoHarian: infoHarian
+      };
+
+      callGasApi('submitManualReport', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Laporan`;
+          closeManualReportModal();
+          showToast(res.message, 'success');
+          
+          const filterDateEl = document.getElementById('filterDate');
+          if (filterDateEl && tanggal) filterDateEl.value = tanggal;
+
+          loadDashboardData();
+          if (typeof loadMonthlyData === 'function') loadMonthlyData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Laporan`;
+          handleError(err);
+        });
+    }
+
+    function openModal(ticketId) {
+      const incident = currentIncidentList.find(i => i.ticketId === ticketId);
+      if (!incident) return;
+
+      document.getElementById('modalTicketId').value = incident.ticketId;
+      document.getElementById('modalStatus').value = incident.status;
+      document.getElementById('modalPic').value = incident.picFollowUp !== 'BELUM ASSIGNED' ? incident.picFollowUp : '';
+      document.getElementById('modalAlasan').value = incident.alasanOpen !== '-' ? incident.alasanOpen : '';
+      document.getElementById('modalTargetClose').value = incident.targetClose !== '-' ? incident.targetClose : '';
+
+      toggleReasonRequirement();
+      document.getElementById('modalIncident').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalIncident').classList.add('hidden');
+    }
+
+    function toggleReasonRequirement() {
+      const status = document.getElementById('modalStatus').value;
+      const reqBadge = document.getElementById('reqBadge');
+      const alasanField = document.getElementById('modalAlasan');
+
+      if (status === 'CLOSED') {
+        reqBadge.classList.add('hidden');
+        alasanField.required = false;
+      } else {
+        reqBadge.classList.remove('hidden');
+        alasanField.required = true;
+      }
+    }
+
+    async function handleSaveIncident(e) {
+      e.preventDefault();
+      
+      const ticketId = document.getElementById('modalTicketId').value;
+      const status = document.getElementById('modalStatus').value;
+      const picFollowUp = document.getElementById('modalPic').value;
+      const alasanOpen = document.getElementById('modalAlasan').value;
+      const targetClose = document.getElementById('modalTargetClose').value;
+      const fileInput = document.getElementById('modalIncidentFile');
+
+      const btnSave = document.getElementById('btnSaveModal');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      let fileData = null;
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+          });
+          fileData = { fileName: file.name, mimeType: file.type, base64: base64 };
+        } catch (fileErr) {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan`;
+          showToast('Gagal membaca file lampiran: ' + fileErr.message, 'error');
+          return;
+        }
+      }
+
+      const payload = {
+        ticketId: ticketId,
+        status: status,
+        picFollowUp: picFollowUp,
+        alasanOpen: alasanOpen,
+        targetClose: targetClose,
+        fileData: fileData
+      };
+
+      callGasApi('updateIncidentStatus', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan`;
+          if (fileInput) fileInput.value = '';
+          closeModal();
+          showToast(res.message, 'success');
+          loadDashboardData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan`;
+          handleError(err);
+        });
+    }
+
+    function openViewModal(ticketId) {
+      document.getElementById('viewModalTitle').innerText = `Detail & Lifecycle [${ticketId}]`;
+      document.getElementById('viewModalContent').innerHTML = `
+        <div class="text-center py-10 text-slate-400">
+          <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-2 text-blue-600"></i>
+          <p class="text-sm">Memuat detail & riwayat lifecycle...</p>
+        </div>`;
+      
+      document.getElementById('modalViewLifecycle').classList.remove('hidden');
+
+      callGasApi('getTicketDetailAndLifecycle', { ticketId: ticketId })
+        .then(renderViewModal)
+        .catch(handleError);
+    }
+
+    function closeViewModal() {
+      document.getElementById('modalViewLifecycle').classList.add('hidden');
+    }
+
+    function renderViewModal(res) {
+      if (!res || !res.success) {
+        document.getElementById('viewModalContent').innerHTML = `<p class="text-center text-rose-600 py-6">Gagal memuat detail tiket.</p>`;
+        return;
+      }
+
+      const t = res.ticket;
+      const r = res.report;
+      const history = res.history || [];
+
+      let badgeColor = t.status === 'CLOSED' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
+                       (t.status === 'IN PROGRESS' ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-rose-100 text-rose-800 border-rose-300');
+
+      let pdfBtnHTML = (r && r.pdfUrl && r.pdfUrl.startsWith('http')) ? 
+        `<div class="flex items-center space-x-2">
+           <button type="button" onclick="openPdfIframeModal('${r.pdfUrl}', '${r.reportId || t.ticketId}')" class="inline-flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1 rounded-md text-xs font-bold transition shadow-sm">
+             <i class="fa-solid fa-file-pdf text-rose-600"></i> Lihat Lampiran PDF
+           </button>
+           <a href="${r.pdfUrl}" target="_blank" class="text-xs text-slate-500 hover:text-blue-600 inline-flex items-center gap-1 transition">
+             Tab Baru <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+           </a>
+         </div>` : `<span class="text-slate-400 text-xs italic">Tidak ada lampiran PDF</span>`;
+
+      let timelineHTML = '';
+      if (history.length === 0) {
+        timelineHTML = `<p class="text-xs text-slate-400 italic">Belum ada catatan riwayat audit trail.</p>`;
+      } else {
+        timelineHTML = history.map((item, index) => {
+          let isLast = index === history.length - 1;
+          let attBtn = '';
+          if (item.attachmentUrl && item.attachmentUrl.startsWith('http')) {
+            attBtn = `
+              <div class="mt-2">
+                <button type="button" onclick="openPdfIframeModal('${item.attachmentUrl}', '${item.refId}')" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs px-2.5 py-1 rounded-md font-bold transition shadow-sm">
+                  <i class="fa-solid fa-paperclip text-blue-600"></i> Lihat Lampiran Bukti Update
+                </button>
+              </div>`;
+          }
+
+          let statusBadge = '';
+          const st = String(item.status || '').trim().toUpperCase();
+          if (st === 'CLOSED') {
+            statusBadge = `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">CLOSED</span>`;
+          } else if (st === 'IN PROGRESS') {
+            statusBadge = `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-300">IN PROGRESS</span>`;
+          } else if (st === 'OPEN') {
+            statusBadge = `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-800 border border-rose-300">OPEN</span>`;
+          }
+
+          return `
+            <div class="relative pl-6 pb-6 ${isLast ? '' : 'border-l-2 border-slate-200'}">
+              <div class="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow"></div>
+              <div class="text-xs text-slate-400 mb-0.5"><i class="fa-regular fa-clock me-1"></i>${item.timestamp} • <span class="font-medium text-slate-600">${item.userEmail}</span></div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <span class="text-xs font-bold text-slate-800">${item.action}</span>
+                ${statusBadge}
+              </div>
+              <div class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mt-1 whitespace-pre-line leading-relaxed">${formatWhatsAppMarkdown(item.notes)}</div>
+              ${attBtn}
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('viewModalContent').innerHTML = `
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div>
+              <span class="text-xs text-slate-400 uppercase font-bold">BUJP Operasional</span>
+              <h4 class="font-bold text-slate-900 text-sm">${t.bujpName} <span class="text-xs font-mono text-slate-500">(${t.bujpId})</span></h4>
+            </div>
+            <span class="text-xs px-3 py-1 rounded-full font-bold border ${badgeColor}">${t.status}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div><strong class="text-slate-500">Jenis Kejadian:</strong> <span class="text-slate-800 font-semibold">${t.jenisKejadian}</span></div>
+            <div><strong class="text-slate-500">Tanggal Kejadian:</strong> <span class="text-slate-800 font-semibold">${t.tanggal}</span></div>
+            <div><strong class="text-slate-500">PIC Handled:</strong> <span class="text-slate-800 font-semibold">${t.picFollowUp}</span></div>
+            <div><strong class="text-slate-500">Target Close (J):</strong> <span class="text-slate-800 font-semibold">${t.targetClose}</span></div>
+            <div><strong class="text-slate-500">Actual Close (K):</strong> <span class="text-slate-800 font-semibold">${t.actualClose}</span></div>
+          </div>
+
+          <div class="text-xs">
+            <strong class="text-slate-500 block mb-1">Deskripsi / Kronologi Singkat:</strong>
+            <div class="bg-white p-3 rounded-lg border border-slate-200 text-slate-700 whitespace-pre-line leading-relaxed max-h-64 overflow-y-auto">${formatWhatsAppMarkdown(t.deskripsi)}</div>
+          </div>
+
+          ${r && r.infoHarian && r.infoHarian !== '-' ? `
+            <div class="text-xs pt-1 border-t border-slate-200">
+              <strong class="text-slate-500 block mb-1">Catatan / Update Informasi Harian BUJP:</strong>
+              <div class="bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-200/80 text-emerald-900 whitespace-pre-line leading-relaxed">${formatWhatsAppMarkdown(r.infoHarian)}</div>
+            </div>
+          ` : ''}
+
+          <div class="flex items-center justify-between text-xs pt-1">
+            <span class="text-slate-500 font-medium">Berkas Laporan Harian:</span>
+            ${pdfBtnHTML}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-blue-600"></i> Kronologi Lifecycle Penanganan Tiket
+          </h4>
+          <div class="mt-2">
+            ${timelineHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    // PDF IFRAME MODAL HANDLERS
+    function openPdfIframeModal(rawDriveUrl, reportId) {
+      if (!rawDriveUrl || !rawDriveUrl.startsWith('http')) {
+        showToast('Link lampiran PDF tidak valid.', 'error');
+        return;
+      }
+
+      let embedUrl = rawDriveUrl;
+      if (rawDriveUrl.includes('/file/d/')) {
+        const fileId = rawDriveUrl.split('/file/d/')[1].split('/')[0];
+        embedUrl = `https://drive.google.com/file/d/${fileId}/preview`;
+      } else if (rawDriveUrl.includes('id=')) {
+        const fileId = rawDriveUrl.split('id=')[1].split('&')[0];
+        embedUrl = `https://drive.google.com/file/d/${fileId}/preview`;
+      }
+
+      document.getElementById('pdfModalTitle').innerText = `Preview Lampiran PDF [${reportId || 'Laporan'}]`;
+      document.getElementById('pdfModalExternalLink').href = rawDriveUrl;
+      document.getElementById('pdfIframe').src = embedUrl;
+      document.getElementById('modalPdfViewer').classList.remove('hidden');
+    }
+
+    function closePdfIframeModal() {
+      document.getElementById('pdfIframe').src = 'about:blank';
+      document.getElementById('modalPdfViewer').classList.add('hidden');
+    }
+
+    function openReportDetailModal(reportId) {
+      const rep = currentSubmittedReports.find(r => r.reportId === reportId);
+      if (!rep) {
+        showToast('Data rincian laporan tidak ditemukan.', 'error');
+        return;
+      }
+
+      document.getElementById('reportDetailTitle').innerText = `Detail Laporan Harian [${rep.reportId}]`;
+      document.getElementById('reportDetailSubtitle').innerText = `${rep.bujpName} (${rep.wilayah !== '-' ? rep.wilayah : rep.bujpId}) • Periode Tanggal Laporan: ${rep.tanggal}`;
+
+      let compBadge = rep.statusKepatuhan === 'ON-TIME' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300';
+      let incBadge = rep.adaKejadian === 'YA' ? 'bg-rose-100 text-rose-700 border-rose-300 font-bold hover:bg-rose-200 hover:shadow-sm cursor-pointer transition' : 'bg-slate-100 text-slate-600 border-slate-200';
+      let incBadgeAttr = rep.adaKejadian === 'YA' ? `onclick="switchToIncidentModal('${rep.reportId}')" title="Klik untuk membuka Detail & Lifecycle Incident"` : '';
+
+      let embedIframeHTML = '<div class="p-3 bg-slate-100 rounded-xl text-center text-slate-400 text-xs italic">Tidak ada lampiran berkas PDF.</div>';
+      if (rep.pdfUrl && rep.pdfUrl.startsWith('http')) {
+        embedIframeHTML = `
+          <div class="flex items-center space-x-3">
+            <button type="button" onclick="openPdfIframeModal('${rep.pdfUrl}', '${rep.reportId}')" class="inline-flex items-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs px-3.5 py-2 rounded-xl font-bold transition shadow-sm">
+              <i class="fa-solid fa-file-pdf text-rose-600 text-sm"></i>
+              <span>Lihat Lampiran PDF</span>
+            </button>
+            <a href="${rep.pdfUrl}" target="_blank" class="text-xs text-slate-500 hover:text-blue-600 flex items-center gap-1 transition">
+              Buka Tab Baru <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            </a>
+          </div>`;
+      }
+
+      document.getElementById('reportDetailContent').innerHTML = `
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+            <div>
+              <span class="text-xs text-slate-400 uppercase font-bold">Identitas BUJP</span>
+              <h4 class="font-bold text-slate-900 text-base">${rep.bujpName} <span class="text-xs font-mono text-slate-500">(${rep.wilayah !== '-' ? rep.wilayah : rep.bujpId})</span></h4>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-xs px-3 py-1 rounded-full font-bold border ${compBadge}">${rep.statusKepatuhan}</span>
+              <span class="text-xs px-3 py-1 rounded-full border ${incBadge}" ${incBadgeAttr}>
+                Kejadian: ${rep.adaKejadian}${rep.adaKejadian === 'YA' ? ' <i class="fa-solid fa-arrow-right-to-bracket text-[10px] ms-1"></i>' : ''}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div><strong class="text-slate-500">Report ID:</strong> <span class="text-slate-800 font-mono font-bold block">${rep.reportId}</span></div>
+            <div><strong class="text-slate-500">Periode Tanggal Laporan:</strong> <span class="text-blue-700 font-mono font-bold block">${rep.tanggal}</span></div>
+            <div><strong class="text-slate-500">Waktu Kirim / Terima:</strong> <span class="text-slate-800 font-mono font-semibold block">${rep.waktuKirim}</span></div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-comment-dots text-emerald-600"></i> Catatan Informasi / Update Harian BUJP
+          </h4>
+          <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200/80 text-xs text-slate-800 leading-relaxed whitespace-pre-line shadow-sm max-h-44 overflow-y-auto">
+            ${rep.infoHarian && rep.infoHarian !== '-' ? formatWhatsAppMarkdown(rep.infoHarian) : '<span class="text-slate-400 italic">Tidak ada catatan informasi harian.</span>'}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-paperclip text-blue-600"></i> Berkas Lampiran Laporan
+          </h4>
+          ${embedIframeHTML}
+        </div>
+      `;
+
+      document.getElementById('modalReportDetail').classList.remove('hidden');
+    }
+
+    function closeReportDetailModal() {
+      document.getElementById('modalReportDetail').classList.add('hidden');
+    }
+
+    function switchToIncidentModal(reportId) {
+      closeReportDetailModal();
+      openViewModal(reportId);
+    }
+
+    let currentMonthlyReportsCache = [];
+
+    function switchViewMode(mode) {
+      currentViewMode = mode;
+      const dailyContainer = document.querySelector('main > div.grid');
+      const dailySection1 = document.querySelector('main > div.grid.grid-cols-1.lg\\:grid-cols-2');
+      const dailySubmitted = document.querySelector('main > section:nth-of-type(1)');
+      const dailyIncident = document.querySelector('main > section:nth-of-type(2)');
+      const monthlyContainer = document.getElementById('viewMonthlyContainer');
+      const monthlyControls = document.getElementById('monthlyControls');
+      const monthlyReportsContainer = document.getElementById('viewMonthlyReportsContainer');
+
+      const tabDaily = document.getElementById('tabDaily');
+      const tabMonthly = document.getElementById('tabMonthly');
+      const tabMonthlyReports = document.getElementById('tabMonthlyReports');
+
+      if (mode === 'daily') {
+        tabDaily.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg bg-slate-100 text-slate-900 border-t-2 border-blue-600 transition flex items-center gap-1.5 shrink-0";
+        tabMonthly.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0";
+        if (tabMonthlyReports) tabMonthlyReports.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0";
+        
+        if (dailyContainer) dailyContainer.classList.remove('hidden');
+        if (dailySection1) dailySection1.classList.remove('hidden');
+        if (dailySubmitted) dailySubmitted.classList.remove('hidden');
+        if (dailyIncident) dailyIncident.classList.remove('hidden');
+        if (monthlyContainer) monthlyContainer.classList.add('hidden');
+        if (monthlyControls) monthlyControls.classList.add('hidden');
+        if (monthlyReportsContainer) monthlyReportsContainer.classList.add('hidden');
+      } else if (mode === 'monthly') {
+        tabMonthly.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg bg-slate-100 text-slate-900 border-t-2 border-blue-600 transition flex items-center gap-1.5 shrink-0";
+        tabDaily.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0";
+        if (tabMonthlyReports) tabMonthlyReports.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0";
+
+        if (dailyContainer) dailyContainer.classList.add('hidden');
+        if (dailySection1) dailySection1.classList.add('hidden');
+        if (dailySubmitted) dailySubmitted.classList.add('hidden');
+        if (dailyIncident) dailyIncident.classList.add('hidden');
+        if (monthlyContainer) monthlyContainer.classList.remove('hidden');
+        if (monthlyControls) monthlyControls.classList.remove('hidden');
+        if (monthlyReportsContainer) monthlyReportsContainer.classList.add('hidden');
+
+        const now = new Date();
+        document.getElementById('filterMonth').value = String(now.getMonth() + 1);
+        document.getElementById('filterYear').value = String(now.getFullYear());
+
+        loadMonthlyData();
+      } else if (mode === 'monthly_reports') {
+        if (tabMonthlyReports) tabMonthlyReports.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg bg-slate-100 text-slate-900 border-t-2 border-indigo-600 transition flex items-center gap-1.5 shrink-0";
+        tabDaily.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0";
+        tabMonthly.className = "px-3 sm:px-4 py-2 text-xs font-bold rounded-t-lg text-slate-400 hover:text-white transition flex items-center gap-1.5 shrink-0";
+
+        if (dailyContainer) dailyContainer.classList.add('hidden');
+        if (dailySection1) dailySection1.classList.add('hidden');
+        if (dailySubmitted) dailySubmitted.classList.add('hidden');
+        if (dailyIncident) dailyIncident.classList.add('hidden');
+        if (monthlyContainer) monthlyContainer.classList.add('hidden');
+        if (monthlyControls) monthlyControls.classList.add('hidden');
+        if (monthlyReportsContainer) monthlyReportsContainer.classList.remove('hidden');
+
+        const now = new Date();
+        let defaultMth = now.getMonth();
+        let defaultYr = now.getFullYear();
+        if (defaultMth === 0) {
+          defaultMth = 12;
+          defaultYr -= 1;
+        }
+
+        document.getElementById('mthReportMonth').value = String(defaultMth);
+        document.getElementById('mthReportYear').value = String(defaultYr);
+
+        loadMonthlyReportData();
+      }
+    }
+
+    function loadMonthlyReportData() {
+      const monthVal = document.getElementById('mthReportMonth').value;
+      const yearVal = document.getElementById('mthReportYear').value;
+
+      callGasApi('getMonthlyReportDashboard', { monthStr: monthVal, yearStr: yearVal })
+        .then(renderMonthlyReportDashboard)
+        .catch(handleError);
+    }
+
+    function renderMonthlyReportDashboard(res) {
+      if (!res || !res.success) {
+        showToast('Gagal memuat data laporan bulanan.', 'error');
+        return;
+      }
+
+      const m = res.metrics;
+      document.getElementById('mthMetricCompliance').innerText = `${m.complianceRate}%`;
+      document.getElementById('mthMetricComplianceDetail').innerText = `${m.submitted} dari ${m.totalBUJP} BUJP`;
+      document.getElementById('mthMetricSubmitted').innerText = m.submitted;
+      document.getElementById('mthMetricOnTimeDetail').innerText = `${m.onTime} On-Time | ${m.late} Terlambat`;
+      document.getElementById('mthMetricMissing').innerText = m.missing;
+      document.getElementById('mthMetricPending').innerText = m.pendingReview;
+      document.getElementById('mthMetricReviewBreakdown').innerText = `${m.approved} Approved | ${m.revisi} Revisi`;
+
+      currentMonthlyReportsCache = res.submittedReports || [];
+
+      const tableBody = document.getElementById('tableMonthlySubmittedBody');
+      const badgeSubmitted = document.getElementById('badgeMonthlySubmittedCount');
+      if (badgeSubmitted) badgeSubmitted.innerText = `${m.submitted} Berkas`;
+
+      if (tableBody) {
+        if (currentMonthlyReportsCache.length === 0) {
+          tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400"><i class="fa-solid fa-inbox text-lg me-1"></i> Belum ada Laporan Bulanan yang diterima untuk periode ${res.periodeStr}.</td></tr>`;
+        } else {
+          tableBody.innerHTML = currentMonthlyReportsCache.map(rep => {
+            let compBadge = rep.statusKepatuhan === 'ON-TIME' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200';
+            
+            let revBadge = 'bg-slate-100 text-slate-700 border-slate-200';
+            if (rep.statusReview === 'APPROVED') revBadge = 'bg-emerald-100 text-emerald-800 border-emerald-200 font-bold';
+            else if (rep.statusReview === 'PERLU REVISI') revBadge = 'bg-rose-100 text-rose-800 border-rose-200 font-bold';
+
+            let pdfBtn = (rep.pdfUrl && rep.pdfUrl.startsWith('http')) ? 
+              `<button onclick="openPdfIframeModal('${rep.pdfUrl}', '${rep.reportId}')" class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs px-2.5 py-1 rounded-md font-medium transition shadow-sm" title="Lihat Berkas PDF">
+                 <i class="fa-solid fa-file-pdf"></i> PDF
+               </button>` : `<span class="text-xs text-slate-400 italic">Tidak ada PDF</span>`;
+
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-4 font-semibold text-slate-800 text-xs">${rep.bujpName} <span class="text-slate-400 font-normal">(${rep.wilayah})</span></td>
+                <td class="py-3 px-4 text-xs font-mono font-bold text-blue-700">${rep.periode}</td>
+                <td class="py-3 px-4 text-xs font-mono text-slate-600">${rep.waktuKirim}</td>
+                <td class="py-3 px-4"><span class="text-xs px-2.5 py-0.5 rounded-full font-bold border ${compBadge}">${rep.statusKepatuhan}</span></td>
+                <td class="py-3 px-4"><span class="text-xs px-2.5 py-0.5 rounded-full border ${revBadge}">${rep.statusReview}</span></td>
+                <td class="py-3 px-4 text-xs text-slate-600 max-w-xs truncate" title="${rep.catatanReview}">${rep.catatanReview !== '-' ? rep.catatanReview : '<span class="text-slate-400 italic">-</span>'}</td>
+                <td class="py-3 px-4 text-center">
+                  <div class="flex items-center justify-center space-x-1.5">
+                    ${pdfBtn}
+                    <button onclick="openMonthlyReviewModal('${rep.reportId}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs px-2 py-1 rounded-md font-medium transition shadow-sm flex items-center gap-1" title="Verifikasi / Review PIC">
+                      <i class="fa-solid fa-clipboard-check"></i> Review
+                    </button>
+                    <button onclick="openEditMonthlyModal('${rep.reportId}')" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs px-2 py-1 rounded-md font-medium transition shadow-sm flex items-center gap-1" title="Edit & Revisi Laporan Bulanan">
+                      <i class="fa-solid fa-pen"></i> Edit
+                    </button>
+                  </div>
+                </td>
+              </tr>`;
+          }).join('');
+        }
+      }
+
+      const heatmapBody = document.getElementById('tableMonthlyHeatmapBody');
+      const heatmapData = res.monthlyHeatmap || [];
+
+      if (heatmapBody) {
+        if (heatmapData.length === 0) {
+          heatmapBody.innerHTML = `<tr><td colspan="13" class="text-center py-6 text-slate-400">Tidak ada data BUJP aktif.</td></tr>`;
+        } else {
+          const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+          
+          heatmapBody.innerHTML = heatmapData.map(item => {
+            let cellsHTML = `<td class="py-2.5 px-3 font-semibold text-slate-800 sticky left-0 bg-white z-10 border-r border-slate-200 text-xs shadow-sm">${item.bujpName} <span class="text-[10px] text-slate-400 font-normal">(${item.wilayah})</span></td>`;
+
+            item.months.forEach(m => {
+              let bgClass = 'bg-slate-100 text-slate-300';
+              let icon = '•';
+              let clickAttr = '';
+
+              if (m.status === 'ON-TIME') {
+                bgClass = 'bg-emerald-500 text-white font-bold hover:scale-125 hover:shadow-lg transition cursor-pointer';
+                icon = '<i class="fa-solid fa-check text-[10px]"></i>';
+                if (m.report && m.report.pdfUrl && m.report.pdfUrl.startsWith('http')) {
+                  clickAttr = `onclick="openPdfIframeModal('${m.report.pdfUrl}', '${m.report.reportId}')"`;
+                }
+              } else if (m.status === 'TERLAMBAT') {
+                bgClass = 'bg-amber-500 text-white font-bold hover:scale-125 hover:shadow-lg transition cursor-pointer';
+                icon = '<i class="fa-solid fa-clock text-[10px]"></i>';
+                if (m.report && m.report.pdfUrl && m.report.pdfUrl.startsWith('http')) {
+                  clickAttr = `onclick="openPdfIframeModal('${m.report.pdfUrl}', '${m.report.reportId}')"`;
+                }
+              } else if (m.status === 'MISSING') {
+                bgClass = 'bg-rose-500 text-white font-bold';
+                icon = '<i class="fa-solid fa-xmark text-[10px]"></i>';
+              }
+
+              let tooltipText = `Bulan ${monthNames[m.month - 1]} (${item.bujpName} - ${item.wilayah}): ${m.status}${m.report ? ' (Klik untuk lihat PDF)' : ''}`;
+
+              let incidentBadge = '';
+              if (m.hasIncident) {
+                incidentBadge = `<span class="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-rose-600 text-[9px] text-white font-black shadow-md border border-white" title="⚠️ Ada Kejadian/Insiden pada bulan ini!">!</span>`;
+                tooltipText += ` | ⚠️ Ada Insiden Tercatat`;
+              }
+
+              cellsHTML += `<td class="py-1.5 px-1 text-center border border-slate-100"><div class="relative inline-block"><div ${clickAttr} class="w-6 h-6 rounded-md ${bgClass} flex items-center justify-center mx-auto" title="${tooltipText}">${icon}</div>${incidentBadge}</div></td>`;
+            });
+
+            return `<tr class="hover:bg-slate-50 transition">${cellsHTML}</tr>`;
+          }).join('');
+        }
+      }
+    }
+
+    function triggerMonthlyEmailSync() {
+      const btn = document.getElementById('btnSyncMonthly');
+      const icon = document.getElementById('syncMonthlyIcon');
+      btn.disabled = true;
+      icon.classList.add('fa-spin');
+
+      callGasApi('processIncomingMonthlyReports')
+        .then((res) => {
+          btn.disabled = false;
+          icon.classList.remove('fa-spin');
+          showToast(`Berhasil memproses ${res.processed} email Laporan Bulanan baru!`, 'success');
+          loadMonthlyReportData();
+        })
+        .catch((err) => {
+          btn.disabled = false;
+          icon.classList.remove('fa-spin');
+          handleError(err);
+        });
+    }
+
+    function toggleMonthlyReviewNotice() {
+      const status = document.getElementById('modalMthReviewStatus').value;
+      const notice = document.getElementById('mthReviewNotice');
+      if (notice) {
+        if (status === 'PERLU REVISI') notice.classList.remove('hidden');
+        else notice.classList.add('hidden');
+      }
+    }
+
+    function openMonthlyReviewModal(reportId) {
+      const rep = currentMonthlyReportsCache.find(r => r.reportId === reportId);
+      if (!rep) return;
+
+      document.getElementById('modalMthReportId').value = rep.reportId;
+      document.getElementById('modalMthReviewStatus').value = rep.statusReview || 'APPROVED';
+      document.getElementById('modalMthReviewNotes').value = rep.catatanReview !== '-' ? rep.catatanReview : '';
+
+      toggleMonthlyReviewNotice();
+      document.getElementById('modalReviewMonthly').classList.remove('hidden');
+    }
+
+    function closeMonthlyReviewModal() {
+      document.getElementById('modalReviewMonthly').classList.add('hidden');
+    }
+
+    function handleSaveMonthlyReview(e) {
+      e.preventDefault();
+
+      const payload = {
+        reportId: document.getElementById('modalMthReportId').value,
+        statusReview: document.getElementById('modalMthReviewStatus').value,
+        catatanReview: document.getElementById('modalMthReviewNotes').value
+      };
+
+      const btnSave = document.getElementById('btnSaveMthReview');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      callGasApi('updateMonthlyReportReview', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Hasil Review`;
+          closeMonthlyReviewModal();
+          showToast(res.message, 'success');
+
+          if (payload.statusReview === 'PERLU REVISI') {
+            triggerMonthlyRevisionEmail(payload.reportId, payload.catatanReview);
+          }
+
+          loadMonthlyReportData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Hasil Review`;
+          handleError(err);
+        });
+    }
+
+    function triggerMonthlyRevisionEmail(reportId, catatanReview) {
+      const rep = currentMonthlyReportsCache.find(r => r.reportId === reportId);
+      if (!rep) return;
+
+      const emailTo = rep.picEmail || '';
+      const subject = `[REVISI LAPORAN BULANAN] Periode ${rep.periode} - ${rep.bujpName} (${rep.wilayah || '-'})`;
+      const body = `Yth. Tim Operasional ${rep.bujpName},\n\nSehubungan dengan hasil verifikasi Laporan Bulanan Periode ${rep.periode}, mohon untuk dapat melakukan revisi/perbaikan atas berkas yang telah dikirimkan.\n\nCatatan Evaluasi & Revisi PIC:\n"${catatanReview || 'Mohon melengkapi berkas laporan.'}"\n\nMohon untuk mengirimkan kembali berkas perbaikan melalui email dengan subjek:\n[LAPORAN BULANAN] ${rep.bujpName} ${rep.periode}\n\nTerima kasih.\n\nSalam,\nSIM-BUJP Operational Monitoring`;
+
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(emailTo)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.open(gmailUrl, '_blank');
+    }
+
+    function openManualMonthlyModal() {
+      const select = document.getElementById('manualMthBujpId');
+      if (select && currentBujpDropdownList) {
+        select.innerHTML = `<option value="">-- Pilih BUJP --</option>` + 
+          currentBujpDropdownList.map(b => `<option value="${b.id}">${b.name} - ${b.wilayah}</option>`).join('');
+      }
+
+      const now = new Date();
+      let mth = now.getMonth();
+      let yr = now.getFullYear();
+      if (mth === 0) { mth = 12; yr -= 1; }
+      const periodeStr = `${yr}-${String(mth).padStart(2, '0')}`;
+      
+      const periodeEl = document.getElementById('manualMthPeriode');
+      if (periodeEl) periodeEl.value = periodeStr;
+
+      const incEl = document.getElementById('manualMthHasIncident');
+      if (incEl) incEl.checked = false;
+
+      document.getElementById('modalManualMonthlyReport').classList.remove('hidden');
+    }
+
+    function closeManualMonthlyModal() {
+      document.getElementById('modalManualMonthlyReport').classList.add('hidden');
+    }
+
+    async function handleSaveManualMonthly(e) {
+      e.preventDefault();
+
+      const bujpId = document.getElementById('manualMthBujpId').value;
+      const periodeBulan = document.getElementById('manualMthPeriode').value;
+      const statusKepatuhan = document.getElementById('manualMthKepatuhan').value;
+      const fileInput = document.getElementById('manualMthPdfFile');
+      const statusReview = document.getElementById('manualMthReviewStatus').value;
+      const catatanReview = document.getElementById('manualMthCatatan').value;
+
+      if (!bujpId || !periodeBulan) {
+        showToast('Pilih BUJP dan Periode Bulan terlebih dahulu.', 'error');
+        return;
+      }
+
+      const btnSave = document.getElementById('btnSaveManualMth');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      let fileData = null;
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+          });
+          fileData = { fileName: file.name, mimeType: file.type, base64: base64 };
+        } catch (fileErr) {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Laporan Bulanan`;
+          showToast('Gagal membaca file PDF: ' + fileErr.message, 'error');
+          return;
+        }
+      }
+
+      const hasIncidentEl = document.getElementById('manualMthHasIncident');
+      const hasIncident = hasIncidentEl ? hasIncidentEl.checked : false;
+
+      const payload = {
+        bujpId: bujpId,
+        periodeBulan: periodeBulan,
+        fileData: fileData,
+        statusKepatuhan: statusKepatuhan,
+        statusReview: statusReview,
+        catatanReview: catatanReview,
+        hasIncident: hasIncident
+      };
+
+      callGasApi('submitManualMonthlyReport', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Laporan Bulanan`;
+          closeManualMonthlyModal();
+          showToast(res.message, 'success');
+          
+          const parts = periodeBulan.split('-');
+          document.getElementById('mthReportYear').value = parts[0];
+          document.getElementById('mthReportMonth').value = String(parseInt(parts[1], 10));
+
+          loadMonthlyReportData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Laporan Bulanan`;
+          handleError(err);
+        });
+    }
+
+    function loadMonthlyData() {
+      const monthVal = document.getElementById('filterMonth').value;
+      const yearVal = document.getElementById('filterYear').value;
+
+      callGasApi('getMonthlyComplianceMetrics', { monthStr: monthVal, yearStr: yearVal })
+        .then(renderMonthlyAnalytics)
+        .catch(handleError);
+    }
+
+    function renderMonthlyAnalytics(res) {
+      if (!res || !res.success) {
+        showToast('Gagal memuat data analitik bulanan.', 'error');
+        return;
+      }
+
+      if (res.heatmap) {
+        res.heatmap.forEach(item => {
+          item.statuses.forEach(s => {
+            if (s.report && s.report.reportId) {
+              if (!currentSubmittedReports.some(r => r.reportId === s.report.reportId)) {
+                currentSubmittedReports.push(s.report);
+              }
+            }
+          });
+        });
+      }
+
+      renderMonthlyTrendChart(res.trend);
+      renderMonthlyHeatmapTable(res.daysInMonth, res.heatmap);
+    }
+
+    function renderMonthlyTrendChart(trendData) {
+      const ctx = document.getElementById('chartMonthlyTrend');
+      if (!ctx) return;
+
+      if (chartMonthlyTrendInstance) chartMonthlyTrendInstance.destroy();
+
+      chartMonthlyTrendInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: trendData.labels.map(l => `Tgl ${l}`),
+          datasets: [
+            { label: 'Tepat Waktu', data: trendData.onTime, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', fill: true, tension: 0.3 },
+            { label: 'Terlambat', data: trendData.late, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, tension: 0.3 },
+            { label: 'Belum Kirim / Mangkir', data: trendData.missing, borderColor: '#f43f5e', backgroundColor: 'rgba(244, 63, 94, 0.05)', fill: false, tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+    }
+
+    function renderMonthlyHeatmapTable(daysInMonth, heatmapData) {
+      const headerRow = document.getElementById('heatmapHeaderRow');
+      const tableBody = document.getElementById('heatmapTableBody');
+
+      if (!headerRow || !tableBody) return;
+
+      let headerHTML = `<th class="py-2.5 px-3 sticky left-0 bg-slate-100 z-10 border-r border-slate-200 min-w-[180px]">BUJP / Wilayah</th>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        headerHTML += `<th class="py-2.5 px-1.5 text-center min-w-[28px]">${d}</th>`;
+      }
+      headerRow.innerHTML = headerHTML;
+
+      if (heatmapData.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="${daysInMonth + 1}" class="text-center py-6 text-slate-400">Tidak ada BUJP aktif.</td></tr>`;
+        return;
+      }
+
+      tableBody.innerHTML = heatmapData.map(item => {
+        let cellsHTML = `<td class="py-2 px-3 font-semibold text-slate-800 sticky left-0 bg-white z-10 border-r border-slate-200 text-xs shadow-sm">${item.bujpName} <span class="text-[10px] text-slate-400 font-normal">(${item.wilayah})</span></td>`;
+
+        item.statuses.forEach(s => {
+          let bgClass = 'bg-slate-100 text-slate-300';
+          let icon = '•';
+          let clickAttr = '';
+
+          if (s.status === 'ON-TIME') {
+            bgClass = 'bg-emerald-500 text-white font-bold hover:scale-125 hover:shadow-lg transition cursor-pointer';
+            icon = '<i class="fa-solid fa-check text-[10px]"></i>';
+            if (s.report && s.report.reportId) {
+              clickAttr = `onclick="openReportDetailModal('${s.report.reportId}')"`;
+            }
+          } else if (s.status === 'TERLAMBAT') {
+            bgClass = 'bg-amber-500 text-white font-bold hover:scale-125 hover:shadow-lg transition cursor-pointer';
+            icon = '<i class="fa-solid fa-clock text-[10px]"></i>';
+            if (s.report && s.report.reportId) {
+              clickAttr = `onclick="openReportDetailModal('${s.report.reportId}')"`;
+            }
+          } else if (s.status === 'MISSING') {
+            bgClass = 'bg-rose-500 text-white font-bold';
+            icon = '<i class="fa-solid fa-xmark text-[10px]"></i>';
+          }
+
+          let tooltipText = `Tgl ${s.day} (${item.bujpName} - ${item.wilayah}): ${s.status}${s.report ? ' (Klik untuk lihat detail)' : ''}`;
+
+          let incidentBadge = '';
+          if (s.report && s.report.adaKejadian === 'YA') {
+            incidentBadge = `<span class="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-rose-600 text-[9px] text-white font-black shadow-md border border-white" title="⚠️ Ada Incident pada tanggal ini!">!</span>`;
+            tooltipText += ` | ⚠️ Ada Incident!`;
+          }
+
+          cellsHTML += `<td class="py-1.5 px-1 text-center border border-slate-100"><div class="relative inline-block"><div ${clickAttr} class="w-6 h-6 rounded-md ${bgClass} flex items-center justify-center mx-auto" title="${tooltipText}">${icon}</div>${incidentBadge}</div></td>`;
+        });
+
+        return `<tr class="hover:bg-slate-50 transition">${cellsHTML}</tr>`;
+      }).join('');
+    }
+
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toastAlert');
+      const icon = document.getElementById('toastIcon');
+      const message = document.getElementById('toastMessage');
+
+      toast.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-rose-100', 'text-rose-800');
+
+      if (type === 'success') {
+        toast.classList.add('bg-emerald-100', 'text-emerald-800');
+        icon.className = 'fa-solid fa-circle-check text-emerald-600';
+      } else {
+        toast.classList.add('bg-rose-100', 'text-rose-800');
+        icon.className = 'fa-solid fa-triangle-exclamation text-rose-600';
+      }
+
+      message.innerText = msg;
+    }
+
+    function hideToast() {
+      document.getElementById('toastAlert').classList.add('hidden');
+    }
+
+    function handleError(err) {
+      showToast(err.message || 'Terjadi kesalahan sistem.', 'error');
+    }
+
+    function formatWhatsAppMarkdown(text) {
+      if (!text || text === '-') return '-';
+      let safe = String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+      safe = safe
+        .replace(/\*([^\*\r\n]+)\*/g, '<strong class="font-bold text-slate-900">$1</strong>')
+        .replace(/_([^_\r\n]+)_/g, '<em class="italic">$1</em>')
+        .replace(/~([^~\r\n]+)~/g, '<del class="line-through text-slate-400">$1</del>');
+
+      return safe;
+    }
+
+    // HANDLERS BUAT TIKET INCIDENT MANDIRI
+    function openCreateIncidentModal() {
+      const select = document.getElementById('createIncBujpId');
+      if (select && currentBujpDropdownList) {
+        select.innerHTML = `<option value="">-- Pilih BUJP --</option>` + 
+          currentBujpDropdownList.map(b => `<option value="${b.id}">${b.name} - ${b.wilayah}</option>`).join('');
+      }
+
+      const filterDateEl = document.getElementById('filterDate');
+      const tglEl = document.getElementById('createIncTanggal');
+      if (tglEl && filterDateEl) {
+        tglEl.value = filterDateEl.value || new Date().toISOString().split('T')[0];
+      }
+
+      document.getElementById('createIncJenis').value = '';
+      document.getElementById('createIncDeskripsi').value = '';
+      document.getElementById('createIncStatus').value = 'OPEN';
+      document.getElementById('createIncPic').value = '';
+      document.getElementById('createIncTargetClose').value = '';
+      document.getElementById('createIncCatatan').value = '';
+      const fileInput = document.getElementById('createIncFile');
+      if (fileInput) fileInput.value = '';
+
+      document.getElementById('modalCreateIncident').classList.remove('hidden');
+    }
+
+    function closeCreateIncidentModal() {
+      document.getElementById('modalCreateIncident').classList.add('hidden');
+    }
+
+    async function handleSaveCreateIncident(e) {
+      e.preventDefault();
+
+      const bujpId = document.getElementById('createIncBujpId').value;
+      const tanggal = document.getElementById('createIncTanggal').value;
+      const jenisKejadian = document.getElementById('createIncJenis').value;
+      const deskripsiKejadian = document.getElementById('createIncDeskripsi').value;
+      const status = document.getElementById('createIncStatus').value;
+      const picFollowUp = document.getElementById('createIncPic').value;
+      const targetClose = document.getElementById('createIncTargetClose').value;
+      const catatanAwal = document.getElementById('createIncCatatan').value;
+      const fileInput = document.getElementById('createIncFile');
+
+      if (!bujpId || !tanggal || !jenisKejadian || !deskripsiKejadian) {
+        showToast('Mohon lengkapi data BUJP, Tanggal, Jenis, dan Deskripsi Kejadian.', 'error');
+        return;
+      }
+
+      const btnSave = document.getElementById('btnSaveCreateInc');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      let fileData = null;
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+          });
+          fileData = { fileName: file.name, mimeType: file.type, base64: base64 };
+        } catch (fileErr) {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Daftarkan Tiket Insiden`;
+          showToast('Gagal membaca file lampiran: ' + fileErr.message, 'error');
+          return;
+        }
+      }
+
+      const payload = {
+        bujpId: bujpId,
+        tanggal: tanggal,
+        jenisKejadian: jenisKejadian,
+        deskripsiKejadian: deskripsiKejadian,
+        status: status,
+        picFollowUp: picFollowUp,
+        targetClose: targetClose,
+        catatanAwal: catatanAwal,
+        fileData: fileData
+      };
+
+      callGasApi('createStandaloneIncident', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Daftarkan Tiket Insiden`;
+          closeCreateIncidentModal();
+          showToast(res.message, 'success');
+          loadDashboardData();
+          if (typeof loadMonthlyData === 'function') loadMonthlyData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Daftarkan Tiket Insiden`;
+          handleError(err);
+        });
+    }
+
+    // HANDLERS EDIT LAPORAN HARIAN
+    function openEditDailyModal(reportId) {
+      const rep = currentSubmittedReports.find(r => r.reportId === reportId);
+      if (!rep) {
+        showToast('Data rincian laporan tidak ditemukan.', 'error');
+        return;
+      }
+
+      document.getElementById('editDailyReportId').value = rep.reportId;
+      
+      const select = document.getElementById('editDailyBujpId');
+      if (select && currentBujpDropdownList) {
+        select.innerHTML = currentBujpDropdownList.map(b => `<option value="${b.id}" ${b.id === rep.bujpId ? 'selected' : ''}>${b.name} - ${b.wilayah}</option>`).join('');
+      }
+
+      document.getElementById('editDailyTanggal').value = rep.tanggal;
+      document.getElementById('editDailyCompliance').value = rep.statusKepatuhan || 'ON-TIME';
+      document.getElementById('editDailyInfoHarian').value = (rep.infoHarian && rep.infoHarian !== '-') ? rep.infoHarian : '';
+
+      const pdfInfoEl = document.getElementById('editDailyCurrentPdfInfo');
+      if (rep.pdfUrl && rep.pdfUrl.startsWith('http')) {
+        pdfInfoEl.innerHTML = `<span><i class="fa-solid fa-file-pdf text-rose-600 me-1"></i> Berkas PDF terlampir</span> <button type="button" onclick="openPdfIframeModal('${rep.pdfUrl}', '${rep.reportId}')" class="text-blue-600 underline font-semibold">Preview</button>`;
+      } else {
+        pdfInfoEl.innerHTML = `<span class="text-slate-400 italic">Tidak ada berkas PDF saat ini</span>`;
+      }
+
+      document.querySelector('input[name="editDailyFileAction"][value="KEEP"]').checked = true;
+      toggleEditDailyFileInputs();
+
+      const incCheckbox = document.getElementById('editDailyHasIncident');
+      incCheckbox.checked = (rep.adaKejadian === 'YA');
+      toggleEditDailyIncidentFields();
+
+      const incTicket = currentIncidentList.find(i => i.reportId === rep.reportId);
+      if (incTicket) {
+        document.getElementById('editDailyJenisKejadian').value = incTicket.jenisKejadian || 'Vehicle Incident';
+        document.getElementById('editDailyStatusKejadian').value = incTicket.status || 'OPEN';
+        document.getElementById('editDailyDeskripsiKejadian').value = incTicket.deskripsi || '';
+        document.getElementById('editDailyCatatanKejadian').value = (incTicket.alasanOpen && incTicket.alasanOpen !== '-') ? incTicket.alasanOpen : '';
+      } else {
+        document.getElementById('editDailyJenisKejadian').value = 'Vehicle Incident';
+        document.getElementById('editDailyStatusKejadian').value = 'OPEN';
+        document.getElementById('editDailyDeskripsiKejadian').value = '';
+        document.getElementById('editDailyCatatanKejadian').value = '';
+      }
+
+      document.getElementById('modalEditDailyReport').classList.remove('hidden');
+    }
+
+    function closeEditDailyModal() {
+      document.getElementById('modalEditDailyReport').classList.add('hidden');
+    }
+
+    function toggleEditDailyFileInputs() {
+      const action = document.querySelector('input[name="editDailyFileAction"]:checked').value;
+      const container = document.getElementById('editDailyNewFileInputContainer');
+      if (action === 'REPLACE') container.classList.remove('hidden');
+      else container.classList.add('hidden');
+    }
+
+    function toggleEditDailyIncidentFields() {
+      const inc = document.getElementById('editDailyHasIncident').checked;
+      const section = document.getElementById('editDailyIncidentSection');
+      if (inc) section.classList.remove('hidden');
+      else section.classList.add('hidden');
+    }
+
+    async function handleSaveEditDaily(e) {
+      e.preventDefault();
+
+      const reportId = document.getElementById('editDailyReportId').value;
+      const bujpId = document.getElementById('editDailyBujpId').value;
+      const tanggal = document.getElementById('editDailyTanggal').value;
+      const complianceStatus = document.getElementById('editDailyCompliance').value;
+      const infoHarian = document.getElementById('editDailyInfoHarian').value;
+      const fileAction = document.querySelector('input[name="editDailyFileAction"]:checked').value;
+      const fileInput = document.getElementById('editDailyNewFile');
+      const hasIncident = document.getElementById('editDailyHasIncident').checked;
+      const jenisKejadian = document.getElementById('editDailyJenisKejadian').value;
+      const statusKejadian = document.getElementById('editDailyStatusKejadian').value;
+      const deskripsiKejadian = document.getElementById('editDailyDeskripsiKejadian').value;
+      const catatanKejadian = document.getElementById('editDailyCatatanKejadian').value;
+
+      const btnSave = document.getElementById('btnSaveEditDaily');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      let fileData = null;
+      if (fileAction === 'REPLACE' && fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+          });
+          fileData = { fileName: file.name, mimeType: file.type, base64: base64 };
+        } catch (err) {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Laporan`;
+          showToast('Gagal memproses file PDF: ' + err.message, 'error');
+          return;
+        }
+      }
+
+      const payload = {
+        reportId: reportId,
+        bujpId: bujpId,
+        tanggal: tanggal,
+        complianceStatus: complianceStatus,
+        infoHarian: infoHarian,
+        fileAction: fileAction,
+        fileData: fileData,
+        hasIncident: hasIncident,
+        jenisKejadian: jenisKejadian,
+        statusKejadian: statusKejadian,
+        deskripsiKejadian: deskripsiKejadian,
+        catatanKejadian: catatanKejadian
+      };
+
+      callGasApi('updateDailyReport', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Laporan`;
+          closeEditDailyModal();
+          showToast(res.message, 'success');
+          loadDashboardData();
+          if (typeof loadMonthlyData === 'function') loadMonthlyData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Laporan`;
+          handleError(err);
+        });
+    }
+
+    // HANDLERS EDIT LAPORAN BULANAN
+    function openEditMonthlyModal(reportId) {
+      const rep = currentMonthlyReportsCache.find(r => r.reportId === reportId);
+      if (!rep) {
+        showToast('Data laporan bulanan tidak ditemukan.', 'error');
+        return;
+      }
+
+      document.getElementById('editMthReportId').value = rep.reportId;
+      
+      const select = document.getElementById('editMthBujpId');
+      if (select && currentBujpDropdownList) {
+        select.innerHTML = currentBujpDropdownList.map(b => `<option value="${b.id}" ${b.id === rep.bujpId ? 'selected' : ''}>${b.name} - ${b.wilayah}</option>`).join('');
+      }
+
+      document.getElementById('editMthPeriode').value = rep.periode;
+      document.getElementById('editMthKepatuhan').value = rep.statusKepatuhan || 'ON-TIME';
+      document.getElementById('editMthReviewStatus').value = rep.statusReview || 'APPROVED';
+      document.getElementById('editMthCatatan').value = (rep.catatanReview && rep.catatanReview !== '-') ? rep.catatanReview : '';
+
+      const pdfInfoEl = document.getElementById('editMthCurrentPdfInfo');
+      if (rep.pdfUrl && rep.pdfUrl.startsWith('http')) {
+        pdfInfoEl.innerHTML = `<span><i class="fa-solid fa-file-pdf text-indigo-600 me-1"></i> Berkas PDF terlampir</span> <button type="button" onclick="openPdfIframeModal('${rep.pdfUrl}', '${rep.reportId}')" class="text-indigo-600 underline font-semibold">Preview</button>`;
+      } else {
+        pdfInfoEl.innerHTML = `<span class="text-slate-400 italic">Tidak ada berkas PDF saat ini</span>`;
+      }
+
+      document.querySelector('input[name="editMthFileAction"][value="KEEP"]').checked = true;
+      toggleEditMthFileInputs();
+
+      const hasInc = (rep.adaKejadian === 'YA');
+      document.getElementById('editMthHasIncident').checked = hasInc;
+
+      document.getElementById('modalEditMonthlyReport').classList.remove('hidden');
+    }
+
+    function closeEditMonthlyModal() {
+      document.getElementById('modalEditMonthlyReport').classList.add('hidden');
+    }
+
+    function toggleEditMthFileInputs() {
+      const action = document.querySelector('input[name="editMthFileAction"]:checked').value;
+      const container = document.getElementById('editMthNewFileInputContainer');
+      if (action === 'REPLACE') container.classList.remove('hidden');
+      else container.classList.add('hidden');
+    }
+
+    async function handleSaveEditMonthly(e) {
+      e.preventDefault();
+
+      const reportId = document.getElementById('editMthReportId').value;
+      const bujpId = document.getElementById('editMthBujpId').value;
+      const periodeBulan = document.getElementById('editMthPeriode').value;
+      const statusKepatuhan = document.getElementById('editMthKepatuhan').value;
+      const statusReview = document.getElementById('editMthReviewStatus').value;
+      const catatanReview = document.getElementById('editMthCatatan').value;
+      const fileAction = document.querySelector('input[name="editMthFileAction"]:checked').value;
+      const fileInput = document.getElementById('editMthNewFile');
+      const hasIncident = document.getElementById('editMthHasIncident').checked;
+
+      const btnSave = document.getElementById('btnSaveEditMth');
+      btnSave.disabled = true;
+      btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...`;
+
+      let fileData = null;
+      if (fileAction === 'REPLACE' && fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+          });
+          fileData = { fileName: file.name, mimeType: file.type, base64: base64 };
+        } catch (err) {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Bulanan`;
+          showToast('Gagal memproses file PDF: ' + err.message, 'error');
+          return;
+        }
+      }
+
+      const payload = {
+        reportId: reportId,
+        bujpId: bujpId,
+        periodeBulan: periodeBulan,
+        statusKepatuhan: statusKepatuhan,
+        statusReview: statusReview,
+        catatanReview: catatanReview,
+        fileAction: fileAction,
+        fileData: fileData,
+        hasIncident: hasIncident
+      };
+
+      callGasApi('updateMonthlyReportFull', payload)
+        .then((res) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Bulanan`;
+          closeEditMonthlyModal();
+          showToast(res.message, 'success');
+          loadMonthlyReportData();
+        })
+        .catch((err) => {
+          btnSave.disabled = false;
+          btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Bulanan`;
+          handleError(err);
+        });
+    }
+  </script>
+</body>
+</html>
